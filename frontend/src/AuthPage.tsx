@@ -1,3 +1,4 @@
+import { authLink, safeReturnTo } from './authNavigation'
 import { useState, type FormEvent } from 'react'
 
 const inputClass = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900'
@@ -5,6 +6,7 @@ const inputClass = 'mt-1 block w-full rounded-lg border border-slate-300 bg-whit
 export function AuthPage({ register }: { register: boolean }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const returnTo = safeReturnTo(new URLSearchParams(window.location.search).get('returnTo'), window.location.origin)
   const title = register ? 'Sign up' : 'Log in'
   const registered = !register && new URLSearchParams(window.location.search).get('registered') === '1'
 
@@ -28,7 +30,7 @@ export function AuthPage({ register }: { register: boolean }) {
       }
       const response = await fetch(register ? '/api/auth/register' : '/api/auth/login', { method: 'POST', headers, body })
       if (response.ok) {
-        window.location.assign(register ? '/login?registered=1' : '/')
+        window.location.assign(register ? authLink('/login', returnTo) + '&registered=1' : returnTo)
         return
       }
       if (register && response.status === 409) setError('An account with this email already exists.')
@@ -74,7 +76,7 @@ export function AuthPage({ register }: { register: boolean }) {
         </form>
         <p className="mt-4 text-sm text-slate-600">
           {register ? 'Already have an account?' : 'New to StreamBid?'}{' '}
-          <a className="font-semibold text-sky-800 underline" href={register ? '/login' : '/register'}>
+          <a className="font-semibold text-sky-800 underline" href={authLink(register ? '/login' : '/register', returnTo)}>
             {register ? 'Log in' : 'Sign up'}
           </a>
         </p>

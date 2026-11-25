@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { CampaignInvite } from './CampaignInvite'
 import { useEffect, useState, type FormEvent } from 'react'
 import { CampaignInbox } from './CampaignInbox'
@@ -61,7 +62,7 @@ export function CampaignsPage() {
       <h1 className="text-2xl font-semibold">My campaigns</h1>
       {status === 'ready' && !creating && <button type="button" className={primary} onClick={() => setCreating(true)}>New campaign</button>}
     </div>
-    {status === 'guest' && <p><a href="/login" className="text-sky-800 underline">Log in</a> to manage campaigns.</p>}
+    {status === 'guest' && <p><a href={authLink('/login')} className="text-sky-800 underline">Log in</a> to manage campaigns.</p>}
     {status === 'forbidden' && <p>An advertiser account is required to manage campaigns.</p>}
     {status === 'loading' && <p role="status">Loading campaigns…</p>}
     {status === 'error' && <p role="alert">Could not load campaigns. <button type="button" className="underline"

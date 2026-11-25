@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { PlacementSettings } from './PlacementSettings'
 import { ProfilePhoto } from './ProfilePhoto'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -160,7 +161,7 @@ export function ProfileSettings() {
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:py-8 text-slate-900">
       <h1 className="text-2xl font-semibold tracking-tight">Profile settings</h1>
-      {signedOut && <p><a className="text-sky-800 underline" href="/login">Log in</a> to edit your profile.</p>}
+      {signedOut && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to edit your profile.</p>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {message && <p role="status" className="text-sky-800">{message}</p>}
       {!settings && !signedOut && !error && <p role="status">Loading profile…</p>}

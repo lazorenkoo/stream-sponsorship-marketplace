@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
 import { platforms, type PublishedCampaign } from './StreamerCatalog'
@@ -123,7 +124,7 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
   }
 
   if (status === 'hidden') return null
-  if (status === 'guest') return <p><a className="font-medium text-sky-800 underline" href="/login">Log in as a streamer</a> to apply.</p>
+  if (status === 'guest') return <p><a className="font-medium text-sky-800 underline" href={authLink('/login')}>Log in as a streamer</a> to apply.</p>
   const matching = channels.filter(channel => campaign.platforms.includes(channel.platform))
   return <section className="space-y-3 rounded-xl border border-sky-100 bg-white p-5">
     <h2 className="font-semibold">Apply with your channel</h2>

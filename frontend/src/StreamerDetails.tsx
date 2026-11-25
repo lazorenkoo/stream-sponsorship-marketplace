@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { useEffect, useState } from 'react'
 import { OfferForm } from './OfferForm'
 import type { Rectangle } from './StreamAreaPicker'
@@ -24,6 +25,9 @@ const pageSize = 20
 export function StreamerDetails({ id }: { id: string }) {
   const campaignId = new URLSearchParams(window.location.search).get('campaign')
   const [channel, setChannel] = useState<Streamer | null>(null)
+  const [category, setCategory] = useState('')
+  const [categoryInput, setCategoryInput] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState('')
   const [placements, setPlacements] = useState<Placement[]>([])
   const [after, setAfter] = useState('')
   const [next, setNext] = useState('')
@@ -65,6 +69,7 @@ export function StreamerDetails({ id }: { id: string }) {
     if (!channel) return
     const controller = new AbortController()
     const query = new URLSearchParams({ channelId: id, limit: String(pageSize + 1) })
+    if (category) query.set('category', category)
     if (after) query.set('after', after)
     fetch('/api/catalog/placements?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
@@ -78,7 +83,16 @@ export function StreamerDetails({ id }: { id: string }) {
       })
       .catch(() => { if (!controller.signal.aborted) setPlacementStatus('error') })
     return () => controller.abort()
-  }, [after, channel, id, retry])
+  }, [after, channel, id, retry, category])
+
+  function filterCategory(value: string) {
+    setCategory(value)
+    setAfter('')
+    setNext('')
+    setPlacements([])
+    setPlacementStatus('loading')
+    setRetry(value => value + 1)
+  }
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 text-slate-900">
@@ -100,11 +114,24 @@ export function StreamerDetails({ id }: { id: string }) {
         </a>}
         <section aria-labelledby="placements-heading" className="space-y-3">
           <h2 id="placements-heading" className="text-xl font-semibold">Available ad placements</h2>
+          {placementStatus !== 'guest' && <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={event => {
+            event.preventDefault()
+            filterCategory(categoryInput.trim())
+          }}>
+            <label className="block font-medium">Advertising category
+              <input className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2"
+                value={categoryInput} onChange={event => setCategoryInput(event.target.value)}
+                maxLength={40} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. gaming" />
+            </label>
+            <button className="rounded-lg bg-sky-700 px-3 py-2 font-semibold text-white">Apply</button>
+            {(category || categoryInput) && <button type="button" className="rounded-lg border border-slate-300 px-3 py-2"
+              onClick={() => { setCategoryInput(''); filterCategory('') }}>Clear</button>}
+          </form>}
           {placementStatus === 'loading' && <p role="status">Loading placements…</p>}
-          {placementStatus === 'guest' && <p><a className="text-sky-800 underline" href="/login">Log in</a> to see available placements.</p>}
+          {placementStatus === 'guest' && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to see available placements.</p>}
           {placementStatus === 'error' && <p role="alert">Could not load placements. <button type="button" className="text-sky-800 underline"
             onClick={() => { setPlacementStatus('loading'); setRetry(value => value + 1) }}>Try again</button></p>}
-          {placementStatus === 'ready' && placements.length === 0 && <p>No ad placements are available right now.</p>}
+          {placementStatus === 'ready' && placements.length === 0 && <p>{category ? 'No available placements accept this category.' : 'No ad placements are available right now.'}</p>}
           <ul className="grid gap-3 sm:grid-cols-2">
             {placements.map(placement => <li key={placement.id} className="min-w-0 space-y-1 rounded-xl border border-sky-100 bg-white p-4">
               <h3 className="break-words font-semibold">{placement.title}</h3>
@@ -112,13 +139,13 @@ export function StreamerDetails({ id }: { id: string }) {
               <p className="text-sm font-medium">{placement.minimumPrice === null ? 'Negotiable price' : (placement.negotiable ? 'From ' : '') + placement.minimumPrice.toFixed(2) + ' ' + placement.currency}</p>
               <p className="break-words text-sm text-slate-600">{placement.unrestrictedCategories ? 'All advertising categories' : placement.allowedCategories.join(', ')}</p>
               {canOffer && <button type="button" className="mt-2 rounded-lg bg-sky-100 px-3 py-2 text-sm font-semibold text-sky-900"
-                onClick={() => setSelectedPlacement(placement)}>Make an offer</button>}
+                onClick={() => { setSelectedCategory(category); setSelectedPlacement(placement) }}>Make an offer</button>}
             </li>)}
           </ul>
           {next && placementStatus === 'ready' && <button type="button" className="rounded-lg bg-sky-100 px-4 py-2 font-semibold text-sky-900"
             onClick={() => { setPlacementStatus('loading'); setAfter(next) }}>Show more</button>}
         </section>
-        {selectedPlacement && <OfferForm key={selectedPlacement.id} channelId={id} campaignId={campaignId} placement={selectedPlacement}
+        {selectedPlacement && <OfferForm key={selectedPlacement.id} channelId={id} campaignId={campaignId} initialCategory={selectedCategory} placement={selectedPlacement}
           close={() => setSelectedPlacement(null)} />}
       </>}
     </main>

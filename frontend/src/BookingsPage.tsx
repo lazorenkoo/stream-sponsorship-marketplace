@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { BookingAgreement } from './BookingAgreement'
 import { useEffect, useState, type FormEvent } from 'react'
 import { postJson } from './offerApi'
@@ -84,7 +85,7 @@ export function BookingsPage({ id }: { id?: string }) {
         </div>}
       </div>
       {status === 'loading' && <p role="status">Loading bookings…</p>}
-      {status === 'guest' && <p><a className="text-sky-800 underline" href="/login">Log in</a> to view your bookings.</p>}
+      {status === 'guest' && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to view your bookings.</p>}
       {status === 'missing' && <p>This booking is unavailable.</p>}
       {status === 'error' && <p role="alert">Could not load bookings. <button type="button" className="underline"
         onClick={reload}>Try again</button></p>}

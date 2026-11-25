@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { useEffect, useState } from 'react'
 import { statusLabels, type Participation } from './CampaignDetails'
 import { postJson } from './offerApi'
@@ -133,7 +134,7 @@ export function CampaignActivity() {
         </select>
       </label>}
     </div>
-    {status === 'guest' && <p><a href="/login" className="text-sky-800 underline">Log in</a> to view your campaign activity.</p>}
+    {status === 'guest' && <p><a href={authLink('/login')} className="text-sky-800 underline">Log in</a> to view your campaign activity.</p>}
     {status === 'forbidden' && <p>A streamer account is required to view campaign activity.</p>}
     {status === 'loading' && <p role="status">Loading campaign activity…</p>}
     {status === 'error' && <p role="alert">Could not load campaign activity. <button type="button" className="underline"

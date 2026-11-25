@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { useEffect, useState, type FormEvent } from 'react'
 
 type Creative = { id: string; title: string; format: string; widthPx: number; heightPx: number }
@@ -116,7 +117,7 @@ export function CreativesPage() {
     <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 text-slate-900">
       <h1 className="text-2xl font-semibold">Creatives</h1>
       {access === 'loading' && <p role="status">Checking your account…</p>}
-      {access === 'guest' && <p><a href="/login" className="text-sky-800 underline">Log in</a> to manage creatives.</p>}
+      {access === 'guest' && <p><a href={authLink('/login')} className="text-sky-800 underline">Log in</a> to manage creatives.</p>}
       {access === 'forbidden' && <p>Creatives are available to advertisers.</p>}
       {access === 'error' && <p role="alert">Could not check your account. Refresh to try again.</p>}
       {access === 'allowed' && <>

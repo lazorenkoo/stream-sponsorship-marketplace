@@ -12,7 +12,7 @@ const timeFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyl
 const input = 'block w-full rounded-lg border border-slate-300 px-3 py-2'
 const primary = 'rounded-lg bg-sky-700 px-4 py-2 font-semibold text-white disabled:opacity-50'
 
-export function OfferForm({ channelId, campaignId, placement, close }: { channelId: string; campaignId: string | null; placement: Placement; close: () => void }) {
+export function OfferForm({ channelId, campaignId, initialCategory, placement, close }: { initialCategory: string; channelId: string; campaignId: string | null; placement: Placement; close: () => void }) {
   const [creatives, setCreatives] = useState<Creative[] | null>(null)
   const [start, setStart] = useState('')
   const [chosenInstant, setChosenInstant] = useState<string | null>(null)
@@ -94,8 +94,8 @@ export function OfferForm({ channelId, campaignId, placement, close }: { channel
           </select></label>
           <label>Advertising category
             {placement.unrestrictedCategories
-              ? <input name="category" className={input} required maxLength={40} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="gaming" />
-              : <select name="category" className={input} required>{placement.allowedCategories.map(category => <option key={category}>{category}</option>)}</select>}
+              ? <input name="category" defaultValue={initialCategory} className={input} required maxLength={40} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="gaming" />
+              : <select name="category" defaultValue={initialCategory || placement.allowedCategories[0]} className={input} required>{placement.allowedCategories.map(category => <option key={category}>{category}</option>)}</select>}
           </label>
           <label>Start time (local)<input type="datetime-local" step={1} required className={input} value={start}
             onChange={event => { setStart(event.target.value); setChosenInstant(null) }} /></label>

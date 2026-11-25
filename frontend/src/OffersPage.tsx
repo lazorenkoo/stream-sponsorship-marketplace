@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { OfferActivity } from './OfferActivity'
 import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
@@ -144,7 +145,7 @@ export function OffersPage() {
         <a href="/offers" className="underline">All offers</a>
       </div>}
       {status === 'loading' && <p role="status">Loading offers…</p>}
-      {status === 'guest' && <p><a className="text-sky-800 underline" href="/login">Log in</a> to view your offers.</p>}
+      {status === 'guest' && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to view your offers.</p>}
       {status === 'error' && <p role="alert">Could not load offers. <button type="button" className="underline"
         onClick={() => { setStatus('loading'); setRetry(value => value + 1) }}>Try again</button></p>}
       {status === 'ready' && offers.length === 0 && <p>{filter ? 'No offers match this status.' : 'No offers yet.'}</p>}
