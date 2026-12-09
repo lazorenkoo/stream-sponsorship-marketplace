@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { StreamAreaPicker, type Rectangle } from './StreamAreaPicker'
 import type { Placement } from './StreamerDetails'
 
-type Creative = { id: string; title: string }
+type Creative = { id: string; title: string; format: string; widthPx: number; heightPx: number }
 type Draft = { id: string; version: number; status: string }
 const timeFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -14,6 +14,7 @@ const primary = 'rounded-lg bg-sky-700 px-4 py-2 font-semibold text-white disabl
 
 export function OfferForm({ channelId, campaignId, initialCategory, placement, close }: { initialCategory: string; channelId: string; campaignId: string | null; placement: Placement; close: () => void }) {
   const [creatives, setCreatives] = useState<Creative[] | null>(null)
+  const [creativeId, setCreativeId] = useState('')
   const [start, setStart] = useState('')
   const [chosenInstant, setChosenInstant] = useState<string | null>(null)
   const [duration, setDuration] = useState(String(placement.durationSeconds))
@@ -23,6 +24,7 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const selectedCreative = creatives?.find(creative => creative.id === creativeId)
   const startsAt = Date.parse(chosenInstant ?? start)
   const startInstant = chosenInstant ?? (Number.isFinite(startsAt) ? new Date(startsAt).toISOString() : '')
   const seconds = Number(duration)
@@ -88,7 +90,7 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
         <a href="/offers" className="text-sky-800 underline">View offers</a>
       </p> : <>
         <fieldset disabled={busy || !!draft} className="grid gap-3 sm:grid-cols-2">
-          <label>Creative<select name="creativeId" required className={input}>
+          <label>Creative<select name="creativeId" required className={input} value={creativeId} onChange={event => setCreativeId(event.target.value)}>
             <option value="">{creatives === null ? 'Loading creatives…' : 'Choose a creative'}</option>
             {creatives?.map(creative => <option key={creative.id} value={creative.id}>{creative.title}</option>)}
           </select></label>
@@ -105,6 +107,7 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
           <label>Price ({placement.currency})<input type="number" name="price" required min={0} max={9999999999.99}
             step="0.01" className={input} readOnly={!placement.negotiable} defaultValue={placement.minimumPrice?.toFixed(2) ?? ''} /></label>
         </fieldset>
+        {selectedCreative && <SelectedCreative key={selectedCreative.id} creative={selectedCreative} />}
         {!draft && <PlacementHours placementId={placement.id} duration={seconds} onChoose={instant => {
           if (busy || instant === startInstant) return
           const date = new Date(instant)
@@ -137,4 +140,22 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
       </>}
     </form>
   )
+}
+
+
+function SelectedCreative({ creative }: { creative: Creative }) {
+  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const path = '/api/creatives/' + creative.id + '/content'
+
+  return <figure className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
+    <figcaption className="break-words font-medium">{creative.title} · {creative.format} · {creative.widthPx} × {creative.heightPx} px</figcaption>
+    {!loaded && !failed && <p role="status">Loading creative preview…</p>}
+    {failed ? <p role="alert">Could not load the preview. <button type="button" className="text-sky-800 underline"
+      onClick={() => { setFailed(false); setLoaded(false); setRetry(value => value + 1) }}>Try again</button></p>
+      : <img key={retry} src={path} alt={creative.title} className="max-h-64 w-full rounded-md bg-slate-100 object-contain"
+          onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
+    <a href={path} target="_blank" rel="noreferrer" className="inline-block font-medium text-sky-800 underline">Open full creative</a>
+  </figure>
 }
