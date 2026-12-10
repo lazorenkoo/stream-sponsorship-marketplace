@@ -4,6 +4,7 @@ import { PlacementHours } from './PlacementHours'
 import { useEffect, useState, type FormEvent } from 'react'
 import { StreamAreaPicker, type Rectangle } from './StreamAreaPicker'
 import type { Placement } from './StreamerDetails'
+import { useBeforeStart } from './useBeforeStart'
 
 type Creative = { id: string; title: string; format: string; widthPx: number; heightPx: number }
 type Draft = { id: string; version: number; status: string }
@@ -28,6 +29,7 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
   const startsAt = Date.parse(chosenInstant ?? start)
   const startInstant = chosenInstant ?? (Number.isFinite(startsAt) ? new Date(startsAt).toISOString() : '')
   const seconds = Number(duration)
+  const future = useBeforeStart(startInstant)
   const { reservations, error: calendarError, loading: calendarLoading, refresh: refreshReservations } =
     useReservations(channelId, startInstant, seconds)
   const occupied = reservations?.map(reservation => reservation.rectangle) ?? null
@@ -132,9 +134,10 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
           </ul>
         </details>}
         {blocked && <p role="alert">The selected area overlaps a reservation.</p>}
+        {startInstant && !future && <p role="alert">Choose a start time in the future.</p>}
         {error && <p role="alert" className="text-red-700">{error}{draft && <> <a href="/offers"
           className="underline">Open saved drafts</a></>}</p>}
-        <button className={primary} disabled={busy || !occupied || !rectangle?.width || !rectangle.height || !!blocked || !creatives?.length}>
+        <button className={primary} disabled={busy || !future || !occupied || !rectangle?.width || !rectangle.height || !!blocked || !creatives?.length}>
           {busy ? 'Sending…' : draft ? 'Retry sending' : 'Send offer'}
         </button>
       </>}

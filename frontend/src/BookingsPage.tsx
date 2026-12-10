@@ -2,6 +2,7 @@ import { authLink } from './authNavigation'
 import { BookingAgreement } from './BookingAgreement'
 import { useEffect, useState, type FormEvent } from 'react'
 import { postJson } from './offerApi'
+import { useBeforeStart } from './useBeforeStart'
 
 type Booking = {
   id: string
@@ -121,6 +122,7 @@ export function BookingsPage({ id }: { id?: string }) {
 }
 
 function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCancelled: (booking: Booking) => void }) {
+  const beforeStart = useBeforeStart(booking.window.startsAt)
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -168,7 +170,7 @@ function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCan
         : <p role="status">Loading cancellation details…</p>}
     </div>
   )
-  if (Date.parse(booking.window.startsAt) <= Date.now()) return null
+  if (!beforeStart) return <p className="mt-3 text-sm text-slate-600">The placement has started. This booking can no longer be cancelled.</p>
   if (!editing) return <button type="button" className={button + ' mt-3 text-red-700'} onClick={() => setEditing(true)}>Cancel booking</button>
 
   return (

@@ -5,6 +5,7 @@ import type { Offer } from './OffersPage'
 import type { Placement } from './StreamerDetails'
 import { StreamAreaPicker, type Rectangle } from './StreamAreaPicker'
 import { postJson } from './offerApi'
+import { useBeforeStart } from './useBeforeStart'
 
 const timeFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -42,6 +43,7 @@ export function CounterOfferForm({ offer, close, onSaved, onBusy }: {
 
   const startsAt = chosenInstant ?? (Number.isFinite(Date.parse(start)) ? new Date(start).toISOString() : '')
   const seconds = placement && !placement.negotiable ? placement.durationSeconds : Number(duration)
+  const future = useBeforeStart(startsAt)
   const { reservations, error: calendarError, loading: calendarLoading, refresh } =
     useReservations(placement?.channelId, startsAt, seconds)
   const occupied = reservations?.map(reservation => reservation.rectangle) ?? null
@@ -50,7 +52,7 @@ export function CounterOfferForm({ offer, close, onSaved, onBusy }: {
     rectangle.x < placement.zone.x || rectangle.y < placement.zone.y
     || rectangle.x + rectangle.width > placement.zone.x + placement.zone.width
     || rectangle.y + rectangle.height > placement.zone.y + placement.zone.height)
-  const canSend = !!placement && !!rectangle && !!occupied && !blocked && !outsideZone
+  const canSend = future && !!placement && !!rectangle && !!occupied && !blocked && !outsideZone
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -112,6 +114,7 @@ export function CounterOfferForm({ offer, close, onSaved, onBusy }: {
       </details>}
       {blocked && <p role="alert">The selected area overlaps a reservation. Choose a different area or time.</p>}
       {outsideZone && <p role="alert">Redraw the ad area inside the current placement zone.</p>}
+      {startsAt && !future && <p role="alert">Choose a future start time.</p>}
       <button className={button + ' bg-sky-700 text-white'} disabled={busy || !canSend}>{busy ? 'Sending…' : 'Send revised offer'}</button>
     </fieldset>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
