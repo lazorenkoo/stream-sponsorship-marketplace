@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
 import { CounterOfferForm } from './CounterOfferForm'
 import { OfferHistory } from './OfferHistory'
+import { OfferAcceptance } from './OfferAcceptance'
 
 export type Offer = {
   bookingId: string | null
@@ -59,6 +60,7 @@ export function OffersPage() {
   const [retry, setRetry] = useState(0)
   const [withdrawing, setWithdrawing] = useState('')
   const [countering, setCountering] = useState('')
+  const [accepting, setAccepting] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -87,6 +89,7 @@ export function OffersPage() {
     setNext('')
     setOffers([])
     setCountering('')
+    setAccepting('')
     setWithdrawing('')
     setRetry(value => value + 1)
   }
@@ -117,9 +120,12 @@ export function OffersPage() {
       }
       saveOffer(result)
       setWithdrawing('')
+      setAccepting('')
       setMessage(confirmations[action])
     } catch (failure) {
-      setError(failure instanceof Error && failure.message === '409'
+      const conflict = failure instanceof Error && failure.message === '409'
+      if (action === 'accept' && conflict) setAccepting('')
+      setError(conflict
         ? 'This offer changed or the placement is unavailable. Refresh before trying again.'
         : 'Could not respond to this offer. Try again.')
     } finally { setBusy('') }
@@ -176,13 +182,18 @@ export function OffersPage() {
                   View booking
                 </a>}
                 {canRespond && countering !== offer.id && <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={!!busy || !terms.startsAt} onClick={() => void respond(offer, 'accept')}
-                    className={actionClass + ' bg-sky-700 text-white'}>Accept and reserve</button>
+                  <button type="button" disabled={!!busy || !terms.startsAt || accepting === offer.id + ':' + offer.version}
+                    onClick={() => { setError(''); setAccepting(offer.id + ':' + offer.version) }}
+                    className={actionClass + ' bg-sky-700 text-white'}>Review and reserve</button>
                   <button type="button" disabled={!!busy} onClick={() => void respond(offer, 'decline')}
                     className={actionClass}>Decline</button>
                   <button type="button" className={actionClass} disabled={!!busy}
-                    onClick={() => setCountering(offer.id)}>Suggest changes</button>
+                    onClick={() => { setAccepting(''); setCountering(offer.id) }}>Suggest changes</button>
                 </div>}
+                {canRespond && !terms.startsAt && <p className="text-sm text-slate-600">Suggest a specific start time before reserving this offer.</p>}
+                {canRespond && accepting === offer.id + ':' + offer.version && <OfferAcceptance
+                  key={accepting} offer={offer} busy={!!busy} close={() => setAccepting('')}
+                  confirm={() => void respond(offer, 'accept')} />}
                 {canRespond && countering === offer.id && <CounterOfferForm key={offer.id + ':' + offer.version} offer={offer}
                   close={() => setCountering('')} onBusy={pending => setBusy(pending ? offer.id : '')}
                   onSaved={saved => {
