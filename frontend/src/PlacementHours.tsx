@@ -45,7 +45,11 @@ export function PlacementHours({ placementId, duration, onChoose }: {
   }, [placementId, after, retry])
 
   return <section className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
-    <h3 className="font-semibold">Placement hours</h3>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="font-semibold">Placement hours</h3>
+      <button type="button" className="text-sky-800 underline disabled:opacity-50" disabled={status === 'loading'}
+        onClick={() => { setWindows([]); setAfter(''); setNext(''); setStatus('loading'); setRetry(value => value + 1) }}>Refresh hours</button>
+    </div>
     {status === 'loading' && <p role="status">Loading hours…</p>}
     {status === 'unavailable' && <p role="alert">This placement is no longer available.</p>}
     {status === 'error' && <p role="alert">Could not load hours. <button type="button" className="underline"
@@ -57,7 +61,8 @@ export function PlacementHours({ placementId, duration, onChoose }: {
         return <li key={window.startsAt} className="flex flex-wrap items-center justify-between gap-2 py-2">
           <span>{timeFormat.formatRange(new Date(window.startsAt), new Date(window.endsAt))}</span>
           <button type="button" className="rounded-md border border-sky-200 px-2 py-1 font-medium text-sky-900 disabled:opacity-50"
-            disabled={!start} onClick={() => {
+            disabled={status !== 'ready' || !start} onClick={() => {
+              if (status !== 'ready') return
               const current = availableStart(window, duration)
               if (current) onChoose(current)
             }}>{start ? 'Use this window' : 'Duration does not fit'}</button>
