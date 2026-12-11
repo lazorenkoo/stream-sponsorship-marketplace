@@ -62,6 +62,18 @@ export function OffersPage() {
   const [countering, setCountering] = useState('')
   const [accepting, setAccepting] = useState('')
 
+  function showSignIn() {
+    setOffers([])
+    setNext('')
+    setAccepting('')
+    setCountering('')
+    setWithdrawing('')
+    setError('')
+    setMessage('')
+    setBookingId('')
+    setStatus('guest')
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     const query = new URLSearchParams({ limit: String(pageSize + 1) })
@@ -71,7 +83,7 @@ export function OffersPage() {
     fetch('/api/offers?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
         if (controller.signal.aborted) return
-        if (response.status === 401) { setStatus('guest'); return }
+        if (response.status === 401) { showSignIn(); return }
         if (!response.ok) throw new Error()
         const page: Offer[] = await response.json()
         if (controller.signal.aborted) return
@@ -123,6 +135,7 @@ export function OffersPage() {
       setAccepting('')
       setMessage(confirmations[action])
     } catch (failure) {
+      if (failure instanceof Error && failure.message === '401') { showSignIn(); return }
       const conflict = failure instanceof Error && failure.message === '409'
       if (action === 'accept' && conflict) setAccepting('')
       setError(conflict
