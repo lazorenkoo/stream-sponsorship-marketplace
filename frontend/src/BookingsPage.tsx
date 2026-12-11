@@ -33,6 +33,12 @@ export function BookingsPage({ id }: { id?: string }) {
   const [refresh, setRefresh] = useState(0)
   const [filter, setFilter] = useState('')
 
+  function showSignIn() {
+    setBookings([])
+    setNext(null)
+    setStatus('guest')
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     const query = new URLSearchParams({ limit: '20' })
@@ -43,7 +49,7 @@ export function BookingsPage({ id }: { id?: string }) {
     async function load() {
       const response = await fetch(path, { signal: controller.signal, cache: 'no-store' })
       if (controller.signal.aborted) return
-      if (response.status === 401) { setStatus('guest'); return }
+      if (response.status === 401) { showSignIn(); return }
       if (response.status === 404) { setStatus('missing'); return }
       if (!response.ok) throw new Error()
 
@@ -112,7 +118,7 @@ export function BookingsPage({ id }: { id?: string }) {
             </svg>
           </div>
           {id && <BookingAgreement key={booking.offerId + ':' + booking.revision} offerId={booking.offerId} revision={booking.revision} />}
-          {id && <BookingCancellation booking={booking} onCancelled={saved => setBookings([saved])} />}
+          {id && <BookingCancellation booking={booking} onExpired={showSignIn} onCancelled={saved => setBookings([saved])} />}
         </li>)}
       </ul>
       {next && status === 'ready' && <button type="button" className={button}
@@ -121,7 +127,9 @@ export function BookingsPage({ id }: { id?: string }) {
   )
 }
 
-function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCancelled: (booking: Booking) => void }) {
+function BookingCancellation({ booking, onCancelled, onExpired }: {
+  booking: Booking; onCancelled: (booking: Booking) => void; onExpired: () => void
+}) {
   const beforeStart = useBeforeStart(booking.window.startsAt)
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
@@ -153,6 +161,7 @@ function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCan
     try {
       onCancelled(await postJson<Booking>(path + '/cancel', { expectedVersion: booking.version, reason }))
     } catch (failure) {
+      if (failure instanceof Error && failure.message === '401') { onExpired(); return }
       setError(failure instanceof Error && failure.message === '409'
         ? 'This booking changed or has already started. Reload the page to check its status.'
         : 'Could not cancel the booking. Try again.')
