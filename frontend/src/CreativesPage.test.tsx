@@ -20,6 +20,23 @@ it('retries a failed private preview without reuploading the creative', async ()
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
+it('shows selected file details and rejects oversize files before any upload request', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(jsonResponse({ roles: ['ADVERTISER'] }))
+    .mockResolvedValueOnce(jsonResponse([]))
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(<CreativesPage />)
+  const input = await screen.findByLabelText('Image')
+  await user.upload(input, new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }))
+  expect(screen.getByRole('alert').textContent).toContain('no larger than 10 MB')
+  expect((screen.getByRole('button', { name: 'Upload creative' }) as HTMLButtonElement).disabled).toBe(true)
+  await user.upload(input, new File(['small'], 'replacement.gif', { type: 'image/gif' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText(/replacement.gif/)).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Upload creative' }) as HTMLButtonElement).disabled).toBe(false)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
 it('retries account verification after a network failure without reloading the page', async () => {
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError('Network unavailable'))
     .mockResolvedValueOnce(jsonResponse({ roles: ['ADVERTISER'] })).mockResolvedValueOnce(jsonResponse([]))

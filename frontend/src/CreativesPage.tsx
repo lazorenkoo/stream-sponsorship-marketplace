@@ -46,6 +46,7 @@ export function CreativesPage() {
   const [listError, setListError] = useState('')
   const [uploadError, setUploadError] = useState('')
   const [message, setMessage] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
   function showSignIn() {
     setCreatives([])
@@ -54,6 +55,7 @@ export function CreativesPage() {
     setListError('')
     setUploadError('')
     setMessage('')
+    setSelectedFile(null)
     setAccess('guest')
   }
 
@@ -124,6 +126,7 @@ export function CreativesPage() {
       const response = await fetch('/api/creatives', { method: 'POST', headers: { [headerName]: token }, body })
       if (!response.ok) throw new Error(String(response.status))
       form.reset()
+      setSelectedFile(null)
       setMessage('Creative uploaded. You can now attach it to an offer.')
       refresh()
     } catch (failure) {
@@ -148,11 +151,21 @@ export function CreativesPage() {
         <form onSubmit={upload} className="max-w-xl space-y-3 rounded-xl border border-sky-100 bg-white p-4">
           <label className="block text-sm font-medium">Title<input className={input} name="title" required maxLength={120} disabled={uploading} /></label>
           <label className="block text-sm font-medium">Image<input className={input} name="file" type="file" required
-            accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading} /></label>
+            accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading}
+            onChange={event => {
+              const file = event.target.files?.[0] ?? null
+              setSelectedFile(file)
+              setMessage('')
+              setUploadError(file && file.size > 10 * 1024 * 1024 ? 'Choose an image no larger than 10 MB.' : '')
+            }} /></label>
+          {selectedFile && <p role="status" className="break-words text-sm text-slate-600">
+            {selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+          </p>}
           <p className="text-xs text-slate-600">PNG, JPEG, WebP or GIF · Up to 10 MB. GIFs can be animated.</p>
           {uploadError && <p role="alert" className="text-sm text-red-700">{uploadError}</p>}
           {message && <p role="status" className="text-sm text-sky-800">{message}</p>}
-          <button className={button} disabled={uploading}>{uploading ? 'Uploading…' : 'Upload creative'}</button>
+          <button className={button} disabled={uploading || !selectedFile || selectedFile.size > 10 * 1024 * 1024}>
+            {uploading ? 'Uploading…' : 'Upload creative'}</button>
         </form>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Your creatives</h2>
