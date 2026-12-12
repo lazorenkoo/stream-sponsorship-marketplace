@@ -1,0 +1,21 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it, vi } from 'vitest'
+import { CreativesPage } from './CreativesPage'
+import { jsonResponse } from './test/offerFixture'
+
+it('retries a failed private preview without reuploading the creative', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(jsonResponse({ roles: ['ADVERTISER'] }))
+    .mockResolvedValueOnce(jsonResponse([{ id: 'banner', title: 'Animated banner', format: 'GIF', widthPx: 320, heightPx: 180 }]))
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(<CreativesPage />)
+  const original = await screen.findByRole('img', { name: 'Animated banner' })
+  fireEvent.error(original)
+  await user.click(screen.getByRole('button', { name: 'Retry preview' }))
+  const retried = screen.getByRole('img', { name: 'Animated banner' })
+  expect(retried).not.toBe(original)
+  expect(retried.getAttribute('src')).toBe('/api/creatives/banner/content')
+  expect(screen.getByRole('link', { name: 'Open full creative' }).getAttribute('href')).toBe('/api/creatives/banner/content')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})

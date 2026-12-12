@@ -9,17 +9,26 @@ const button = 'rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white
 
 function CreativeCard({ creative }: { creative: Creative }) {
   const [unavailable, setUnavailable] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const content = '/api/creatives/' + creative.id + '/content'
 
   return (
     <li className="min-w-0 overflow-hidden rounded-xl border border-sky-100 bg-white">
       <div className="grid aspect-video place-items-center bg-slate-100">
-        {unavailable ? <p className="text-sm text-slate-600">Preview unavailable</p>
-          : <img src={'/api/creatives/' + creative.id + '/content'} alt={creative.title}
+        {unavailable ? <div className="space-y-2 p-3 text-center text-sm text-slate-600">
+          <p>Preview unavailable</p>
+          <button type="button" className="font-medium text-sky-800 underline" onClick={() => {
+            setUnavailable(false)
+            setRetry(value => value + 1)
+          }}>Retry preview</button>
+        </div>
+          : <img key={retry} src={content} alt={creative.title}
               className="h-full w-full object-contain" loading="lazy" onError={() => setUnavailable(true)} />}
       </div>
       <div className="space-y-1 p-4">
         <h2 className="break-words font-semibold">{creative.title}</h2>
         <p className="text-sm text-slate-600">{creative.format} · {creative.widthPx} × {creative.heightPx} px</p>
+        <a href={content} target="_blank" rel="noreferrer" className="inline-block text-sm font-medium text-sky-800 underline">Open full creative</a>
       </div>
     </li>
   )
