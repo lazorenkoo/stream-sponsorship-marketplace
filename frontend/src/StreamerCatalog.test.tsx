@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { StreamerCatalog } from './StreamerCatalog'
@@ -7,6 +7,35 @@ import { CampaignDetails } from './CampaignDetails'
 import { jsonResponse } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
+
+it('restores platform controls and resets pagination when browser history changes', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ streamers: [], audience: {}, nextCursor: null })))
+  const user = userEvent.setup()
+  render(<StreamerCatalog />)
+  await user.selectOptions(screen.getByLabelText('Platform'), 'TWITCH')
+  await screen.findByText('No listed streamers on Twitch.')
+  await user.selectOptions(screen.getByLabelText('Platform'), 'KICK')
+  await screen.findByText('No listed streamers on Kick.')
+  act(() => {
+    window.history.replaceState(null, '', '/?platform=TWITCH')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await screen.findByText('No listed streamers on Twitch.')
+  expect((screen.getByLabelText('Platform') as HTMLSelectElement).value).toBe('TWITCH')
+})
+
+it('treats unknown platform values in history as an unfiltered catalog', async () => {
+  const fetch = vi.fn(async () => jsonResponse({ streamers: [], audience: {}, nextCursor: null }))
+  vi.stubGlobal('fetch', fetch)
+  render(<StreamerCatalog />)
+  await screen.findByText('No listed streamers yet.')
+  act(() => {
+    window.history.replaceState(null, '', '/?platform=UNKNOWN')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await waitFor(() => expect(fetch.mock.calls.length).toBe(2))
+  expect((screen.getByLabelText('Platform') as HTMLSelectElement).value).toBe('')
+})
 
 it('retries the failed page while retaining the platform filter and already loaded streamers', async () => {
   window.history.replaceState(null, '', '/?platform=TWITCH')

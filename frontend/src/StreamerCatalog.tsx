@@ -60,6 +60,22 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
   })
 
   useEffect(() => {
+    function restoreFilter() {
+      const value = new URLSearchParams(window.location.search).get('platform') ?? ''
+      setPlatform(Object.hasOwn(platforms, value) ? value : '')
+      setAfter(null)
+      setNext(null)
+      setChannels([])
+      setAudience({})
+      setError('')
+      setLoading(true)
+      setRevision(value => value + 1)
+    }
+    window.addEventListener('popstate', restoreFilter)
+    return () => window.removeEventListener('popstate', restoreFilter)
+  }, [])
+
+  useEffect(() => {
     const controller = new AbortController()
     const query = new URLSearchParams({ limit: '20' })
     if (platform) query.set('platform', platform)
@@ -96,7 +112,7 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
               const url = new URL(window.location.href)
               if (event.target.value) url.searchParams.set('platform', event.target.value)
               else url.searchParams.delete('platform')
-              window.history.replaceState(window.history.state, '', url)
+              window.history.pushState(window.history.state, '', url)
               setAfter(null)
               setNext(null)
               setChannels([])
