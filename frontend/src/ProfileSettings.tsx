@@ -99,6 +99,17 @@ export function ProfileSettings() {
   const [channelsError, setChannelsError] = useState(false)
   const [channelsRevision, setChannelsRevision] = useState(0)
 
+  function showSignIn() {
+    setSettings(null)
+    setChannels(null)
+    setStreamer(false)
+    setError('')
+    setMessage('')
+    setLoadError(false)
+    setChannelsError(false)
+    setSignedOut(true)
+  }
+
   useEffect(() => {
     const url = new URL(window.location.href)
     if (url.searchParams.has('twitch')) {
@@ -109,10 +120,13 @@ export function ProfileSettings() {
     async function load() {
       const options = { signal: controller.signal, cache: 'no-store' as const }
       const profile = await fetch('/api/users/me', options)
-      if (profile.status === 401) { setSignedOut(true); return }
+      if (controller.signal.aborted) return
+      if (profile.status === 401) { showSignIn(); return }
       if (!profile.ok) throw new Error()
       const user = await profile.json() as { roles: string[] }
       const details = await fetch('/api/users/me/settings', options)
+      if (controller.signal.aborted) return
+      if (details.status === 401) { showSignIn(); return }
       if (!details.ok) throw new Error()
       const saved = await details.json()
       if (controller.signal.aborted) return
@@ -128,6 +142,8 @@ export function ProfileSettings() {
     const controller = new AbortController()
     fetch('/api/channels', { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
+        if (controller.signal.aborted) return
+        if (response.status === 401) { showSignIn(); return }
         if (!response.ok) throw new Error()
         const linked: Channel[] = await response.json()
         if (!controller.signal.aborted) setChannels(linked)
@@ -144,6 +160,7 @@ export function ProfileSettings() {
     setMessage('')
     try {
       const response = await write('/api/users/me/settings', 'PUT', settings)
+      if (response.status === 401) { showSignIn(); return }
       if (!response.ok) throw new Error()
       setSettings(await response.json())
       setMessage('Profile saved.')
@@ -158,6 +175,7 @@ export function ProfileSettings() {
     setMessage('')
     try {
       const response = await write('/api/channels/connect/twitch', 'POST')
+      if (response.status === 401) { showSignIn(); return }
       if (response.status === 404 || response.status === 503) {
         setError('Twitch connection is unavailable on this server.')
         return

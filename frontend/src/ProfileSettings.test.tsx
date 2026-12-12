@@ -23,6 +23,35 @@ it('keeps unsaved profile edits when channel loading fails and is retried', asyn
   expect(channels).toBe(2)
 })
 
+it('removes private profile fields when saving discovers an expired session', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/users/me') return jsonResponse({ roles: ['ADVERTISER'] })
+    if (path === '/api/users/me/settings') return init?.method === 'PUT'
+      ? jsonResponse({}, 401) : jsonResponse({ displayName: 'Private name', channelDescription: null, coverUrl: null })
+    if (path === '/api/auth/csrf') return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' })
+    return jsonResponse({}, 404)
+  }))
+  const user = userEvent.setup()
+  render(<ProfileSettings />)
+  await screen.findByLabelText('Display name')
+  await user.click(screen.getByRole('button', { name: 'Save profile' }))
+  await screen.findByRole('link', { name: 'Log in' })
+  expect(screen.queryByLabelText('Display name')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Save profile' })).toBeNull()
+})
+
+it('does not leave editable settings when the connected channels request requires sign-in', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/users/me') return jsonResponse({ roles: ['STREAMER'] })
+    if (path === '/api/users/me/settings') return jsonResponse({ displayName: 'Private streamer', channelDescription: 'Private draft', coverUrl: null })
+    return jsonResponse({}, path === '/api/channels' ? 401 : 404)
+  }))
+  render(<ProfileSettings />)
+  await screen.findByRole('link', { name: 'Log in' })
+  expect(screen.queryByLabelText('Channel description')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Connect Twitch' })).toBeNull()
+})
+
 it('retries failed profile loading without leaving the settings page', async () => {
   let profiles = 0
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
