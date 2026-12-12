@@ -55,7 +55,6 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const [platform, setPlatform] = useState(() => {
-    if (campaigns) return ''
     const value = new URLSearchParams(window.location.search).get('platform') ?? ''
     return Object.hasOwn(platforms, value) ? value : ''
   })
@@ -89,7 +88,7 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
     <main className={'mx-auto space-y-5 px-4 py-10 sm:px-8 ' + (campaigns ? 'max-w-7xl' : 'max-w-5xl')}>
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-sky-100 pb-4">
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">{campaigns ? 'Ad Campaigns' : 'Streamers'}</h1>
-        {!campaigns && <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+        {<label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Platform
           <select value={platform} className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-sky-700"
             onChange={event => {
@@ -118,7 +117,7 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
           <h2 className="break-words font-semibold">{channel.title}</h2>
           <p className="mt-1 text-sm text-slate-600">{channel.platforms.map(platform => platforms[platform] ?? platform).join(' · ')}</p>
           <p className="mt-2 whitespace-pre-line break-words text-sm text-slate-700">{channel.description}</p>
-          <a href={'/campaigns/' + channel.id} className="mt-3 inline-block text-sm font-medium text-sky-800 hover:underline">View campaign</a>
+          <a href={'/campaigns/' + channel.id + (platform ? '?' + new URLSearchParams({ platform }) : '')} className="mt-3 inline-block text-sm font-medium text-sky-800 hover:underline">View campaign</a>
         </article> : <article key={channel.channelId} className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white hover:border-sky-300">
           <a href={'/streamers/' + channel.channelId + (platform ? '?' + new URLSearchParams({ platform }) : '')}
             className="grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl p-3 focus-visible:outline-2 focus-visible:outline-sky-700 sm:grid-cols-[auto_minmax(0,max-content)_7.5rem] sm:gap-2">

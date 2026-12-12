@@ -16,6 +16,9 @@ const primary = 'rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-whit
 const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-sky-50 disabled:opacity-50'
 
 export function CampaignDetails({ id }: { id: string }) {
+  const returnPlatform = new URLSearchParams(window.location.search).get('platform') ?? ''
+  const catalogHref = Object.hasOwn(platforms, returnPlatform)
+    ? '/campaigns?' + new URLSearchParams({ platform: returnPlatform }) : '/campaigns'
   const [campaign, setCampaign] = useState<PublishedCampaign | null>(null)
   const [status, setStatus] = useState('loading')
   const [retry, setRetry] = useState(0)
@@ -37,7 +40,7 @@ export function CampaignDetails({ id }: { id: string }) {
   }, [id, retry])
 
   return <main className="mx-auto max-w-3xl space-y-4 px-4 py-8 text-slate-900">
-    <a href="/campaigns" className="text-sm font-medium text-sky-800 hover:underline">← All ad campaigns</a>
+    <a href={catalogHref} className="text-sm font-medium text-sky-800 hover:underline">← All ad campaigns</a>
     {status === 'loading' && <p role="status">Loading campaign…</p>}
     {status === 'unavailable' && <p>This campaign is no longer published.</p>}
     {status === 'error' && <p role="alert">Could not load the campaign. <button type="button" className="underline"

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { StreamerCatalog } from './StreamerCatalog'
 import { StreamerDetails } from './StreamerDetails'
+import { CampaignDetails } from './CampaignDetails'
 import { jsonResponse } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
@@ -24,13 +25,33 @@ it('retries the failed page while retaining the platform filter and already load
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it('does not silently filter campaigns by a streamer catalog query', async () => {
+it('shows campaign platform filters and sends their shared value to the catalog', async () => {
   window.history.replaceState(null, '', '/campaigns?platform=TWITCH')
   const fetch = vi.fn().mockResolvedValueOnce(jsonResponse({ campaigns: [], nextBefore: null, nextBeforeId: null }))
   vi.stubGlobal('fetch', fetch)
   render(<StreamerCatalog campaigns />)
   await screen.findByText('No published campaigns yet.')
-  expect(fetch.mock.calls[0][0]).not.toContain('platform=')
+  expect(fetch.mock.calls[0][0]).toContain('platform=TWITCH')
+  expect((screen.getByLabelText('Platform') as HTMLSelectElement).value).toBe('TWITCH')
+})
+
+it('preserves the campaign platform in detail links and filters the next platform choice', async () => {
+  window.history.replaceState(null, '', '/campaigns?platform=TWITCH')
+  const fetch = vi.fn(async () => jsonResponse({ campaigns: [{ id: 'campaign', title: 'Sponsor campaign', description: 'Demo', platforms: ['TWITCH', 'KICK'] }], nextBefore: null, nextBeforeId: null }))
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(<StreamerCatalog campaigns />)
+  expect((await screen.findByRole('link', { name: 'View campaign' })).getAttribute('href')).toBe('/campaigns/campaign?platform=TWITCH')
+  await user.selectOptions(screen.getByLabelText('Platform'), 'KICK')
+  await waitFor(() => expect(fetch.mock.calls.length).toBe(2))
+  expect(window.location.search).toBe('?platform=KICK')
+})
+
+it('returns from a published campaign to the filtered campaign catalog', () => {
+  window.history.replaceState(null, '', '/campaigns/campaign?platform=KICK')
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({}, 404)))
+  render(<CampaignDetails id="campaign" />)
+  expect(screen.getByRole('link', { name: /All ad campaigns/ }).getAttribute('href')).toBe('/campaigns?platform=KICK')
 })
 
 it('restores a shared platform filter and preserves it in channel links', async () => {
