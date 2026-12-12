@@ -75,7 +75,15 @@ export function StreamerDetails({ id }: { id: string }) {
     if (after) query.set('after', after)
     fetch('/api/catalog/placements?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
-        if (response.status === 401) { setPlacementStatus('guest'); return }
+        if (controller.signal.aborted) return
+        if (response.status === 401) {
+          setPlacements([])
+          setNext('')
+          setSelectedPlacement(null)
+          setCanOffer(false)
+          setPlacementStatus('guest')
+          return
+        }
         if (!response.ok) throw new Error()
         const page: Placement[] = await response.json()
         if (controller.signal.aborted) return
