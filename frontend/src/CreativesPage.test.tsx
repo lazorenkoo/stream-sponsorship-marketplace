@@ -20,6 +20,28 @@ it('retries a failed private preview without reuploading the creative', async ()
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
+it('retries account verification after a network failure without reloading the page', async () => {
+  const fetch = vi.fn().mockRejectedValueOnce(new TypeError('Network unavailable'))
+    .mockResolvedValueOnce(jsonResponse({ roles: ['ADVERTISER'] })).mockResolvedValueOnce(jsonResponse([]))
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(<CreativesPage />)
+  await user.click(await screen.findByRole('button', { name: 'Retry account check' }))
+  await screen.findByRole('button', { name: 'Upload creative' })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/users/me', '/api/users/me', '/api/creatives?limit=21'])
+})
+
+it('keeps upload controls hidden when the retried account is a streamer', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({}, 503))
+    .mockResolvedValueOnce(jsonResponse({ roles: ['STREAMER'] })))
+  const user = userEvent.setup()
+  render(<CreativesPage />)
+  await user.click(await screen.findByRole('button', { name: 'Retry account check' }))
+  await screen.findByText('Creatives are available to advertisers.')
+  expect(screen.queryByRole('button', { name: 'Upload creative' })).toBeNull()
+})
+
 it('clears private previews and the upload form when pagination requires sign-in', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({ roles: ['ADVERTISER'] }))
     .mockResolvedValueOnce(jsonResponse(Array.from({ length: 21 }, (_, index) => ({

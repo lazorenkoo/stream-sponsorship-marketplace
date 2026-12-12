@@ -37,6 +37,7 @@ function CreativeCard({ creative }: { creative: Creative }) {
 export function CreativesPage() {
   const [creatives, setCreatives] = useState<Creative[]>([])
   const [access, setAccess] = useState('loading')
+  const [accountRevision, setAccountRevision] = useState(0)
   const [cursor, setCursor] = useState<string | null>(null)
   const [next, setNext] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
@@ -68,7 +69,7 @@ export function CreativesPage() {
       })
       .catch(() => { if (!controller.signal.aborted) setAccess('error') })
     return () => controller.abort()
-  }, [])
+  }, [accountRevision])
 
   useEffect(() => {
     if (access !== 'allowed') return
@@ -141,7 +142,8 @@ export function CreativesPage() {
       {access === 'loading' && <p role="status">Checking your account…</p>}
       {access === 'guest' && <p><a href={authLink('/login')} className="text-sky-800 underline">Log in</a> to manage creatives.</p>}
       {access === 'forbidden' && <p>Creatives are available to advertisers.</p>}
-      {access === 'error' && <p role="alert">Could not check your account. Refresh to try again.</p>}
+      {access === 'error' && <p role="alert">Could not check your account. <button type="button" className="font-medium text-sky-800 underline"
+        onClick={() => { setAccess('loading'); setAccountRevision(value => value + 1) }}>Retry account check</button></p>}
       {access === 'allowed' && <>
         <form onSubmit={upload} className="max-w-xl space-y-3 rounded-xl border border-sky-100 bg-white p-4">
           <label className="block text-sm font-medium">Title<input className={input} name="title" required maxLength={120} disabled={uploading} /></label>
