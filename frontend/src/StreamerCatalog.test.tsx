@@ -7,6 +7,32 @@ import { jsonResponse } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
+it('retries the failed page while retaining the platform filter and already loaded streamers', async () => {
+  window.history.replaceState(null, '', '/?platform=TWITCH')
+  const fetch = vi.fn().mockResolvedValueOnce(jsonResponse({ streamers: [{ channelId: 'first', displayName: 'First streamer', platform: 'TWITCH' }], audience: {}, nextCursor: 'cursor-one' }))
+    .mockResolvedValueOnce(jsonResponse({}, 503))
+    .mockResolvedValueOnce(jsonResponse({ streamers: [{ channelId: 'second', displayName: 'Second streamer', platform: 'TWITCH' }], audience: {}, nextCursor: null }))
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(<StreamerCatalog />)
+  await user.click(await screen.findByRole('button', { name: 'Show more' }))
+  await user.click(await screen.findByRole('button', { name: 'Retry catalog' }))
+  await screen.findByRole('heading', { name: 'Second streamer' })
+  expect(screen.getByRole('heading', { name: 'First streamer' })).toBeTruthy()
+  expect(fetch.mock.calls[2][0]).toBe(fetch.mock.calls[1][0])
+  expect(fetch.mock.calls[2][0]).toContain('platform=TWITCH')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('does not silently filter campaigns by a streamer catalog query', async () => {
+  window.history.replaceState(null, '', '/campaigns?platform=TWITCH')
+  const fetch = vi.fn().mockResolvedValueOnce(jsonResponse({ campaigns: [], nextBefore: null, nextBeforeId: null }))
+  vi.stubGlobal('fetch', fetch)
+  render(<StreamerCatalog campaigns />)
+  await screen.findByText('No published campaigns yet.')
+  expect(fetch.mock.calls[0][0]).not.toContain('platform=')
+})
+
 it('restores a shared platform filter and preserves it in channel links', async () => {
   window.history.replaceState(null, '', '/?platform=TWITCH')
   const fetch = vi.fn().mockResolvedValue(jsonResponse({ streamers: [{ channelId: 'channel', displayName: 'Demo streamer', platform: 'TWITCH' }], audience: {}, nextCursor: null }))

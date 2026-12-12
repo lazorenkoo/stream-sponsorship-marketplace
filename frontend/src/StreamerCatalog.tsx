@@ -52,8 +52,10 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
   const [after, setAfter] = useState<string | null>(null)
   const [next, setNext] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const [platform, setPlatform] = useState(() => {
+    if (campaigns) return ''
     const value = new URLSearchParams(window.location.search).get('platform') ?? ''
     return Object.hasOwn(platforms, value) ? value : ''
   })
@@ -78,10 +80,10 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
           setNext(page.nextCursor ? new URLSearchParams({ after: page.nextCursor }).toString() : null)
         }
       })
-      .catch(() => { if (!controller.signal.aborted) setError('Could not load the catalog. Refresh to try again.') })
+      .catch(() => { if (!controller.signal.aborted) setError('Could not load the catalog.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [after, campaigns, platform])
+  }, [after, campaigns, platform, revision])
 
   return (
     <main className={'mx-auto space-y-5 px-4 py-10 sm:px-8 ' + (campaigns ? 'max-w-7xl' : 'max-w-5xl')}>
@@ -108,7 +110,8 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
         </label>}
       </div>
       {loading && <p role="status">Loading catalog…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error} <button type="button" className="font-medium text-sky-800 underline"
+        onClick={() => { setError(''); setLoading(true); setRevision(value => value + 1) }}>Retry catalog</button></p>}
       {!loading && !error && !channels.length && <p>{campaigns ? 'No published campaigns yet.' : (platform ? 'No listed streamers on ' + platforms[platform] + '.' : 'No listed streamers yet.')}</p>}
       <div className={campaigns ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3' : 'grid max-w-md justify-items-start gap-3'}>
         {channels.map(channel => 'id' in channel ? <article key={channel.id} className="min-w-0 rounded-2xl border border-sky-100 bg-white p-4">
