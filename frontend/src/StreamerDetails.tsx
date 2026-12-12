@@ -32,6 +32,7 @@ export function StreamerDetails({ id }: { id: string }) {
   const [after, setAfter] = useState('')
   const [next, setNext] = useState('')
   const [profileStatus, setProfileStatus] = useState('loading')
+  const [profileRevision, setProfileRevision] = useState(0)
   const [placementStatus, setPlacementStatus] = useState('loading')
   const [retry, setRetry] = useState(0)
   const [canOffer, setCanOffer] = useState(false)
@@ -53,6 +54,7 @@ export function StreamerDetails({ id }: { id: string }) {
     const controller = new AbortController()
     fetch('/api/catalog/streamers/' + id, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
+        if (controller.signal.aborted) return
         if (response.status === 404) { setProfileStatus('missing'); return }
         if (!response.ok) throw new Error()
         const profile: Streamer = await response.json()
@@ -63,7 +65,7 @@ export function StreamerDetails({ id }: { id: string }) {
       })
       .catch(() => { if (!controller.signal.aborted) setProfileStatus('error') })
     return () => controller.abort()
-  }, [id])
+  }, [id, profileRevision])
 
   useEffect(() => {
     if (!channel) return
@@ -99,7 +101,8 @@ export function StreamerDetails({ id }: { id: string }) {
       <a className="text-sm font-medium text-sky-800 hover:underline" href="/">← All streamers</a>
       {profileStatus === 'loading' && <p role="status">Loading channel…</p>}
       {profileStatus === 'missing' && <p>This channel is no longer listed.</p>}
-      {profileStatus === 'error' && <p role="alert">Could not load this channel. Refresh to try again.</p>}
+      {profileStatus === 'error' && <p role="alert">Could not load this channel. <button type="button" className="font-medium text-sky-800 underline"
+        onClick={() => { setProfileStatus('loading'); setProfileRevision(value => value + 1) }}>Retry channel</button></p>}
       {channel && <>
         <header className="flex flex-wrap items-start gap-5 rounded-xl border border-sky-100 bg-white p-4 sm:p-5">
           <div className="w-28 shrink-0"><StreamerPhoto channel={channel} /></div>
