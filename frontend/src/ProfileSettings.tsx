@@ -94,6 +94,10 @@ export function ProfileSettings() {
   const [message, setMessage] = useState(twitchResult === 'connected' ? 'Twitch channel connected.' : '')
   const [error, setError] = useState(twitchResult === 'failed' ? 'Could not connect Twitch. Try again.' : '')
   const [signedOut, setSignedOut] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [loadRevision, setLoadRevision] = useState(0)
+  const [channelsError, setChannelsError] = useState(false)
+  const [channelsRevision, setChannelsRevision] = useState(0)
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -110,17 +114,27 @@ export function ProfileSettings() {
       const user = await profile.json() as { roles: string[] }
       const details = await fetch('/api/users/me/settings', options)
       if (!details.ok) throw new Error()
-      setSettings(await details.json())
-      if (user.roles.includes('STREAMER')) {
-        setStreamer(true)
-        const linked = await fetch('/api/channels', options)
-        if (!linked.ok) throw new Error()
-        setChannels(await linked.json())
-      }
+      const saved = await details.json()
+      if (controller.signal.aborted) return
+      setSettings(saved)
+      setStreamer(user.roles.includes('STREAMER'))
     }
-    load().catch(() => { if (!controller.signal.aborted) setError('Could not load profile settings. Refresh to try again.') })
+    load().catch(() => { if (!controller.signal.aborted) setLoadError(true) })
     return () => controller.abort()
-  }, [])
+  }, [loadRevision])
+
+  useEffect(() => {
+    if (!streamer || signedOut) return
+    const controller = new AbortController()
+    fetch('/api/channels', { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error()
+        const linked: Channel[] = await response.json()
+        if (!controller.signal.aborted) setChannels(linked)
+      })
+      .catch(() => { if (!controller.signal.aborted) setChannelsError(true) })
+    return () => controller.abort()
+  }, [streamer, signedOut, channelsRevision])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -164,7 +178,9 @@ export function ProfileSettings() {
       {signedOut && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to edit your profile.</p>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {message && <p role="status" className="text-sky-800">{message}</p>}
-      {!settings && !signedOut && !error && <p role="status">Loading profile…</p>}
+      {loadError && <p role="alert">Could not load profile settings. <button type="button" className="text-sky-800 underline"
+        onClick={() => { setLoadError(false); setLoadRevision(value => value + 1) }}>Retry profile</button></p>}
+      {!settings && !signedOut && !loadError && <p role="status">Loading profile…</p>}
       {settings && <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
         <div className="p-4 sm:p-5">
           <ProfilePhoto>
@@ -190,6 +206,9 @@ export function ProfileSettings() {
             <button type="button" className={button + ' border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100'} disabled={pending} onClick={connect}>Connect Twitch</button>
           </div>
           {channels?.map(channel => <ChannelVisibility key={channel.id} channel={channel} />)}
+          {channelsError ? <p role="alert">Could not load connected channels. <button type="button" className="text-sky-800 underline"
+            onClick={() => { setChannelsError(false); setChannelsRevision(value => value + 1) }}>Retry channels</button></p>
+            : channels === null && <p role="status">Loading connected channels…</p>}
         </section>}
         {streamer && channels && <PlacementSettings channels={channels} />}
         <div className="flex justify-end px-4 py-3 sm:px-5">
