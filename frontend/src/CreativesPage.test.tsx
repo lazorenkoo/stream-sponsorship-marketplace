@@ -19,3 +19,16 @@ it('retries a failed private preview without reuploading the creative', async ()
   expect(screen.getByRole('link', { name: 'Open full creative' }).getAttribute('href')).toBe('/api/creatives/banner/content')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+
+it('clears private previews and the upload form when pagination requires sign-in', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({ roles: ['ADVERTISER'] }))
+    .mockResolvedValueOnce(jsonResponse(Array.from({ length: 21 }, (_, index) => ({
+      id: 'banner-' + index, title: 'Private banner', format: 'PNG', widthPx: 320, heightPx: 180,
+    })))).mockResolvedValueOnce(jsonResponse({}, 401)))
+  const user = userEvent.setup()
+  render(<CreativesPage />)
+  await user.click(await screen.findByRole('button', { name: 'Show more' }))
+  await screen.findByRole('link', { name: 'Log in' })
+  expect(screen.queryAllByRole('img')).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: 'Upload creative' })).toBeNull()
+})

@@ -46,6 +46,16 @@ export function CreativesPage() {
   const [uploadError, setUploadError] = useState('')
   const [message, setMessage] = useState('')
 
+  function showSignIn() {
+    setCreatives([])
+    setCursor(null)
+    setNext(null)
+    setListError('')
+    setUploadError('')
+    setMessage('')
+    setAccess('guest')
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/users/me', { signal: controller.signal, cache: 'no-store' })
@@ -67,6 +77,8 @@ export function CreativesPage() {
     if (cursor) query.set('after', cursor)
     fetch('/api/creatives?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
+        if (controller.signal.aborted) return
+        if (response.status === 401) { showSignIn(); return }
         if (!response.ok) throw new Error()
         const page: Creative[] = await response.json()
         if (controller.signal.aborted) return
@@ -115,6 +127,7 @@ export function CreativesPage() {
       refresh()
     } catch (failure) {
       const status = failure instanceof Error ? failure.message : ''
+      if (status === '401') { showSignIn(); return }
       if (status === '503') setUploadError('Image storage is temporarily unavailable.')
       else if (status === '400') setUploadError('Check the title and choose a valid PNG, JPEG, WebP or GIF image.')
       else if (status === '413') setUploadError('Choose an image no larger than 10 MB.')
