@@ -24,6 +24,9 @@ const pageSize = 20
 
 export function StreamerDetails({ id }: { id: string }) {
   const campaignId = new URLSearchParams(window.location.search).get('campaign')
+  const returnPlatform = new URLSearchParams(window.location.search).get('platform')
+  const catalogHref = returnPlatform && ['TWITCH', 'YOUTUBE', 'KICK'].includes(returnPlatform)
+    ? '/?' + new URLSearchParams({ platform: returnPlatform }) : '/'
   const [channel, setChannel] = useState<Streamer | null>(null)
   const [category, setCategory] = useState('')
   const [categoryInput, setCategoryInput] = useState('')
@@ -106,7 +109,7 @@ export function StreamerDetails({ id }: { id: string }) {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 text-slate-900">
-      <a className="text-sm font-medium text-sky-800 hover:underline" href="/">← All streamers</a>
+      <a className="text-sm font-medium text-sky-800 hover:underline" href={catalogHref}>← All streamers</a>
       {profileStatus === 'loading' && <p role="status">Loading channel…</p>}
       {profileStatus === 'missing' && <p>This channel is no longer listed.</p>}
       {profileStatus === 'error' && <p role="alert">Could not load this channel. <button type="button" className="font-medium text-sky-800 underline"

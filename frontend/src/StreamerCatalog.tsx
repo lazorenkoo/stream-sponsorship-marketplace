@@ -53,7 +53,10 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
   const [next, setNext] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [platform, setPlatform] = useState('')
+  const [platform, setPlatform] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('platform') ?? ''
+    return Object.hasOwn(platforms, value) ? value : ''
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -89,6 +92,10 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
           <select value={platform} className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-sky-700"
             onChange={event => {
               setPlatform(event.target.value)
+              const url = new URL(window.location.href)
+              if (event.target.value) url.searchParams.set('platform', event.target.value)
+              else url.searchParams.delete('platform')
+              window.history.replaceState(window.history.state, '', url)
               setAfter(null)
               setNext(null)
               setChannels([])
@@ -110,7 +117,7 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
           <p className="mt-2 whitespace-pre-line break-words text-sm text-slate-700">{channel.description}</p>
           <a href={'/campaigns/' + channel.id} className="mt-3 inline-block text-sm font-medium text-sky-800 hover:underline">View campaign</a>
         </article> : <article key={channel.channelId} className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white hover:border-sky-300">
-          <a href={'/streamers/' + channel.channelId}
+          <a href={'/streamers/' + channel.channelId + (platform ? '?' + new URLSearchParams({ platform }) : '')}
             className="grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl p-3 focus-visible:outline-2 focus-visible:outline-sky-700 sm:grid-cols-[auto_minmax(0,max-content)_7.5rem] sm:gap-2">
             <div className="w-14 shrink-0"><StreamerPhoto channel={channel} /></div>
             <div className="min-w-0 flex-1">
