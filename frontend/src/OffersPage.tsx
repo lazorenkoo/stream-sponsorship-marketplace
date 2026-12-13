@@ -64,6 +64,10 @@ export function OffersPage({ id }: { id?: string }) {
   const [withdrawing, setWithdrawing] = useState('')
   const [countering, setCountering] = useState('')
   const [accepting, setAccepting] = useState('')
+  const inboxQuery = new URLSearchParams()
+  if (campaignId) inboxQuery.set('campaign', campaignId)
+  if (filter) inboxQuery.set('status', filter)
+  const context = inboxQuery.size ? '?' + inboxQuery : ''
 
   function showSignIn() {
     setOffers([])
@@ -150,7 +154,7 @@ export function OffersPage({ id }: { id?: string }) {
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-8 text-slate-900">
-      {id && <a href="/offers" className="text-sm font-medium text-sky-800 underline">← All offers</a>}
+      {id && <a href={'/offers' + context} className="text-sm font-medium text-sky-800 underline">← All offers</a>}
       <h1 className="text-2xl font-semibold">{id ? 'Offer details' : campaignId ? 'Campaign offers' : 'Offers'}</h1>
       {!id && status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm font-medium">Status
@@ -197,7 +201,7 @@ export function OffersPage({ id }: { id?: string }) {
             <li key={offer.id} className="grid gap-4 rounded-xl border border-sky-100 bg-white p-4 sm:grid-cols-[1fr_12rem]">
               <div className="space-y-2">
                 <h2 className="break-words font-semibold">{offer.placementTitle}</h2>
-                {!id && <a href={'/offers/' + offer.id} className="inline-block text-sm font-medium text-sky-800 underline">View offer</a>}
+                {!id && <a href={'/offers/' + offer.id + context} className="inline-block text-sm font-medium text-sky-800 underline">View offer</a>}
                 <a className="inline-block break-words text-sm font-medium text-sky-800 underline"
                   href={'/streamers/' + offer.channelId}>{offer.channelName}</a>
                 {offer.campaignId && <a href={'/campaigns/' + offer.campaignId} className="text-sm font-medium text-sky-800 underline">

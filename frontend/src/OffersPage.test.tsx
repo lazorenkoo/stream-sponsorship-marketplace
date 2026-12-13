@@ -6,6 +6,23 @@ import { jsonResponse, offerFixture } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
+it('keeps inbox status and campaign context on direct offer links', async () => {
+  window.history.replaceState(null, '', '/offers?campaign=one&status=PENDING')
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([offerFixture])))
+  render(<OffersPage />)
+  expect((await screen.findByRole('link', { name: 'View offer' })).getAttribute('href'))
+    .toBe('/offers/offer-one?campaign=one&status=PENDING')
+})
+
+it('keeps the filtered inbox destination when an offer link requires sign-in', async () => {
+  window.history.replaceState(null, '', '/offers/12345678-1234-1234-1234-123456789abc?status=PENDING&campaign=one')
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({}, 401)))
+  render(<OffersPage id="12345678-1234-1234-1234-123456789abc" />)
+  const login = await screen.findByRole('link', { name: 'Log in' })
+  expect(new URL(login.getAttribute('href')!, window.location.origin).searchParams.get('returnTo')).toBe(window.location.pathname + window.location.search)
+  expect(screen.getByRole('link', { name: '← All offers', exact: true }).getAttribute('href')).toBe('/offers?campaign=one&status=PENDING')
+})
+
 it('loads a private offer directly without paging through the inbox', async () => {
   const fetch = vi.fn(async (_path: string) => jsonResponse(offerFixture))
   vi.stubGlobal('fetch', fetch)
