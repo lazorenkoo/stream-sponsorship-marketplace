@@ -63,6 +63,7 @@ export function OffersPage({ id }: { id?: string }) {
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [withdrawing, setWithdrawing] = useState('')
+  const [declining, setDeclining] = useState('')
   const [countering, setCountering] = useState('')
   const [accepting, setAccepting] = useState('')
   const [staleOffers, setStaleOffers] = useState<string[]>([])
@@ -81,6 +82,7 @@ export function OffersPage({ id }: { id?: string }) {
     setMessage('')
     setBookingId('')
     setStatus('guest')
+    setDeclining('')
   }
 
   useEffect(() => {
@@ -106,6 +108,7 @@ export function OffersPage({ id }: { id?: string }) {
   }, [cursor, retry, campaignId, filter, id])
 
   function reload() {
+    setDeclining('')
     setStaleOffers([])
     setStatus('loading')
     setCursor('')
@@ -229,12 +232,22 @@ export function OffersPage({ id }: { id?: string }) {
                 <fieldset disabled={staleOffers.includes(offer.id)} className="space-y-2">
                 {canRespond && countering !== offer.id && <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={!!busy || !terms.startsAt || accepting === offer.id + ':' + offer.version}
-                    onClick={() => { setError(''); setAccepting(offer.id + ':' + offer.version) }}
+                    onClick={() => { setDeclining(''); setError(''); setAccepting(offer.id + ':' + offer.version) }}
                     className={actionClass + ' bg-sky-700 text-white'}>Review and reserve</button>
-                  <button type="button" disabled={!!busy} onClick={() => void respond(offer, 'decline')}
-                    className={actionClass}>Decline</button>
+                  <button type="button" disabled={!!busy} onClick={() => {
+                    setAccepting(''); setDeclining(offer.id)
+                  }} className={actionClass}>Decline</button>
                   <button type="button" className={actionClass} disabled={!!busy}
-                    onClick={() => { setAccepting(''); setCountering(offer.id) }}>Suggest changes</button>
+                    onClick={() => { setDeclining(''); setAccepting(''); setCountering(offer.id) }}>Suggest changes</button>
+                </div>}
+                {canRespond && declining === offer.id && <div className="space-y-2 rounded-lg border border-red-200 p-3">
+                  <p className="text-sm">Decline this offer? This closes the negotiation without reserving any space.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={!!busy} className={actionClass + ' text-red-700'}
+                      onClick={() => { setDeclining(''); void respond(offer, 'decline') }}>Confirm decline</button>
+                    <button type="button" disabled={!!busy} className={actionClass}
+                      onClick={() => setDeclining('')}>Keep reviewing</button>
+                  </div>
                 </div>}
                 {canRespond && !terms.startsAt && <p className="text-sm text-slate-600">Suggest a specific start time before reserving this offer.</p>}
                 {canRespond && accepting === offer.id + ':' + offer.version && <OfferAcceptance
