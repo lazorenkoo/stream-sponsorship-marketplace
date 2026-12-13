@@ -1,8 +1,27 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { BookingsPage } from './BookingsPage'
 import { jsonResponse } from './test/offerFixture'
+
+afterEach(() => window.history.replaceState(null, '', '/'))
+
+it('preserves a shared booking status when opening booking details', async () => {
+  window.history.replaceState(null, '', '/bookings?status=BOOKED')
+  const fetch = vi.fn(async (_path: string) => jsonResponse({ bookings: [booking], nextCursor: null }))
+  vi.stubGlobal('fetch', fetch)
+  render(<BookingsPage />)
+  const link = await screen.findByRole('link', { name: 'View booking' })
+  expect(link.getAttribute('href')).toBe('/bookings/booking?status=BOOKED')
+  expect(fetch.mock.calls[0][0]).toContain('status=BOOKED')
+})
+
+it('returns from a booking to the same status-filtered inbox', () => {
+  window.history.replaceState(null, '', '/bookings/booking?status=CANCELLED')
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({}, 404)))
+  render(<BookingsPage id="booking" />)
+  expect(screen.getByRole('link', { name: /All bookings/ }).getAttribute('href')).toBe('/bookings?status=CANCELLED')
+})
 
 const booking = { id: 'booking', offerId: 'offer', revision: 0, channelId: 'channel', channelName: 'Demo channel',
   placementTitle: 'Private banner', status: 'BOOKED', version: 0,

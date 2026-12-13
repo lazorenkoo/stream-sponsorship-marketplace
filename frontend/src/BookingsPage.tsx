@@ -31,7 +31,11 @@ export function BookingsPage({ id }: { id?: string }) {
   const [next, setNext] = useState<string | null>(null)
   const [status, setStatus] = useState('loading')
   const [refresh, setRefresh] = useState(0)
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('status') ?? ''
+    return value === 'BOOKED' || value === 'CANCELLED' ? value : ''
+  })
+  const inboxHref = '/bookings' + (filter ? '?' + new URLSearchParams({ status: filter }) : '')
 
   function showSignIn() {
     setBookings([])
@@ -76,13 +80,20 @@ export function BookingsPage({ id }: { id?: string }) {
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-8 text-slate-900">
-      {id && <a className="text-sm font-medium text-sky-800 hover:underline" href="/bookings">← All bookings</a>}
+      {id && <a className="text-sm font-medium text-sky-800 hover:underline" href={inboxHref}>← All bookings</a>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{id ? 'Booking details' : 'Bookings'}</h1>
         {!id && status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm font-medium">Status
             <select value={filter} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
-              onChange={event => { setFilter(event.target.value); reload() }}>
+              onChange={event => {
+                setFilter(event.target.value)
+                const url = new URL(window.location.href)
+                if (event.target.value) url.searchParams.set('status', event.target.value)
+                else url.searchParams.delete('status')
+                window.history.replaceState(window.history.state, '', url)
+                reload()
+              }}>
               <option value="">All bookings</option>
               <option value="BOOKED">Booked</option>
               <option value="CANCELLED">Cancelled</option>
@@ -110,7 +121,7 @@ export function BookingsPage({ id }: { id?: string }) {
                 {formatDate.format(new Date(booking.window.startsAt))} – {formatDate.format(new Date(booking.window.endsAt))}
               </p>
               {!id && <a className="inline-block text-sm font-medium text-sky-800 underline"
-                href={'/bookings/' + booking.id}>View booking</a>}
+                href={'/bookings/' + booking.id + (filter ? '?' + new URLSearchParams({ status: filter }) : '')}>View booking</a>}
             </div>
             <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Reserved ad area"
               className="aspect-video w-full rounded-lg bg-slate-100">
