@@ -1,8 +1,24 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { OffersPage } from './OffersPage'
 import { jsonResponse, offerFixture } from './test/offerFixture'
+
+afterEach(() => window.history.replaceState(null, '', '/'))
+
+it('restores a shared offer status and preserves the campaign when changing filters', async () => {
+  window.history.replaceState(null, '', '/offers?campaign=campaign-one&status=PENDING')
+  const fetch = vi.fn(async (_path: string) => jsonResponse([]))
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(<OffersPage />)
+  await screen.findByText('No offers match this status.')
+  expect(fetch.mock.calls[0][0]).toContain('status=PENDING')
+  expect(fetch.mock.calls[0][0]).toContain('campaignId=campaign-one')
+  await user.selectOptions(screen.getByLabelText('Status'), 'ACCEPTED')
+  expect(new URLSearchParams(window.location.search).get('status')).toBe('ACCEPTED')
+  expect(new URLSearchParams(window.location.search).get('campaign')).toBe('campaign-one')
+})
 
 it('removes loaded offers and actions when the session expires while loading another page', async () => {
   vi.stubGlobal('fetch', vi.fn()

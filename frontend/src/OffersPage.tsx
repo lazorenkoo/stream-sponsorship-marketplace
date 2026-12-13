@@ -48,7 +48,10 @@ const actionClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-s
 
 export function OffersPage() {
   const campaignId = new URLSearchParams(window.location.search).get('campaign')
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('status') ?? ''
+    return Object.hasOwn(statusLabel, value) ? value : ''
+  })
   const [offers, setOffers] = useState<Offer[]>([])
   const [cursor, setCursor] = useState('')
   const [next, setNext] = useState('')
@@ -150,7 +153,14 @@ export function OffersPage() {
       {status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm font-medium">Status
           <select value={filter} disabled={!!busy} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
-            onChange={event => { setFilter(event.target.value); setError(''); setMessage(''); setBookingId(''); reload() }}>
+            onChange={event => {
+              setFilter(event.target.value)
+              const url = new URL(window.location.href)
+              if (event.target.value) url.searchParams.set('status', event.target.value)
+              else url.searchParams.delete('status')
+              window.history.replaceState(window.history.state, '', url)
+              setError(''); setMessage(''); setBookingId(''); reload()
+            }}>
             <option value="">All offers</option>
             {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
