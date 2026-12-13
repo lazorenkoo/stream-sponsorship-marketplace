@@ -12,8 +12,9 @@ const timeFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyl
 const field = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2'
 const button = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50'
 
-export function CounterOfferForm({ offer, close, onSaved, onBusy }: {
+export function CounterOfferForm({ offer, close, onSaved, onBusy, onConflict, onExpired }: {
   offer: Offer; close: () => void; onSaved: (offer: Offer) => void; onBusy: (busy: boolean) => void
+  onConflict: () => void; onExpired: () => void
 }) {
   const [placement, setPlacement] = useState<Placement | null>(null)
   const [rectangle, setRectangle] = useState<Rectangle | null>(offer.terms.rectangle)
@@ -72,6 +73,8 @@ export function CounterOfferForm({ offer, close, onSaved, onBusy }: {
         },
       }))
     } catch (failure) {
+      if (failure instanceof Error && failure.message === '401') { onExpired(); return }
+      if (failure instanceof Error && failure.message === '409') { onConflict(); return }
       setError(failure instanceof Error && failure.message === '409'
         ? 'The offer changed or the proposed terms do not meet the placement conditions. Refresh and review the offer.'
         : 'Could not send the revised offer. Check the details and try again.')

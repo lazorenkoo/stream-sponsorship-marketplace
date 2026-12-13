@@ -240,6 +240,11 @@ export function OffersPage({ id }: { id?: string }) {
                   key={accepting} offer={offer} busy={!!busy} close={() => setAccepting('')}
                   confirm={() => void respond(offer, 'accept')} />}
                 {canRespond && countering === offer.id && <CounterOfferForm key={offer.id + ':' + offer.version} offer={offer}
+                  onExpired={showSignIn} onConflict={() => {
+                    setStaleOffers(previous => [...new Set([...previous, offer.id])])
+                    setCountering('')
+                    setError('This offer changed or the placement is unavailable. Reload the current terms.')
+                  }}
                   close={() => setCountering('')} onBusy={pending => setBusy(pending ? offer.id : '')}
                   onSaved={saved => {
                     saveOffer(saved)
