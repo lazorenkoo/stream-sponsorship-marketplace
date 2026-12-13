@@ -5,6 +5,7 @@ import { postJson } from './offerApi'
 import { CounterOfferForm } from './CounterOfferForm'
 import { OfferHistory } from './OfferHistory'
 import { OfferAcceptance } from './OfferAcceptance'
+import { CreativePreview } from './CreativePreview'
 
 export type Offer = {
   bookingId: string | null
@@ -269,10 +270,7 @@ export function OffersPage({ id }: { id?: string }) {
                 <OfferActivity key={offer.id + ':' + offer.version} offerId={offer.id} />
               </div>
               <div className="space-y-3">
-                <a href={preview} target="_blank" rel="noreferrer" className="block rounded-lg bg-slate-100 p-2 text-sm text-sky-800">
-                  <img key={preview} src={preview} alt="Proposed creative" loading="lazy" className="mb-2 max-h-48 w-full object-contain" />
-                  Open creative
-                </a>
+                <CreativePreview src={preview} />
                 <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Proposed ad area"
                   className="aspect-video w-full rounded-lg bg-slate-100">
                   <rect {...terms.rectangle} fill="#7dd3fc" stroke="#0369a1" strokeWidth="45" />

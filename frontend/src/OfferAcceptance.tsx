@@ -1,6 +1,7 @@
 import { useReservations, overlaps } from './useReservations'
 import type { Offer } from './OffersPage'
 import { useBeforeStart } from './useBeforeStart'
+import { CreativePreview } from './CreativePreview'
 
 const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'long' })
 const button = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50'
@@ -28,6 +29,7 @@ export function OfferAcceptance({ offer, busy, confirm, close }: {
       <div><dt className="text-slate-600">Category</dt><dd className="break-words">{terms.advertisingCategory}</dd></div>
     </dl>
     <a href={preview} target="_blank" rel="noreferrer" className="inline-block font-medium text-sky-800 underline">Open this revision’s creative</a>
+    <CreativePreview src={preview} label="Creative being accepted" />
     <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Selected area and existing reservations"
       className="aspect-video w-full rounded-lg bg-white">
       {reservations?.map((item, index) => <rect key={index} {...item.rectangle} fill="#fecaca" stroke="#b91c1c" strokeWidth="35" />)}
