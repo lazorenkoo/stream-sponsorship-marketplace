@@ -6,6 +6,27 @@ import { jsonResponse } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
+it('reloads a conflicted cancellation and shows its current cancellation reason', async () => {
+  let reads = 0
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/bookings/booking') return jsonResponse(++reads === 1 ? booking : { ...booking, status: 'CANCELLED', version: 1 })
+    if (path.endsWith('/cancellation')) return jsonResponse({ actorRole: 'STREAMER', reason: 'Channel schedule changed', cancelledAt: '2027-01-01T10:00:00Z' })
+    if (path.startsWith('/api/offers/')) return jsonResponse([])
+    if (path === '/api/auth/csrf') return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' })
+    return jsonResponse({}, 409)
+  }))
+  const user = userEvent.setup()
+  render(<BookingsPage id="booking" />)
+  await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+  await user.type(screen.getByLabelText('Cancellation reason'), 'New plans')
+  await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }))
+  await screen.findByRole('button', { name: 'Reload booking' })
+  expect((screen.getByRole('button', { name: 'Confirm cancellation' }) as HTMLButtonElement).disabled).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Reload booking' }))
+  await screen.findByText('Channel schedule changed')
+  expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull()
+})
+
 it('preserves a shared booking status when opening booking details', async () => {
   window.history.replaceState(null, '', '/bookings?status=BOOKED')
   const fetch = vi.fn(async (_path: string) => jsonResponse({ bookings: [booking], nextCursor: null }))

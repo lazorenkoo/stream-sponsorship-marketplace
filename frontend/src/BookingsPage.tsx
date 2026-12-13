@@ -35,6 +35,7 @@ export function BookingsPage({ id }: { id?: string }) {
     const value = new URLSearchParams(window.location.search).get('status') ?? ''
     return value === 'BOOKED' || value === 'CANCELLED' ? value : ''
   })
+  const [busy, setBusy] = useState(false)
   const inboxHref = '/bookings' + (filter ? '?' + new URLSearchParams({ status: filter }) : '')
 
   function showSignIn() {
@@ -83,6 +84,7 @@ export function BookingsPage({ id }: { id?: string }) {
       {id && <a className="text-sm font-medium text-sky-800 hover:underline" href={inboxHref}>← All bookings</a>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{id ? 'Booking details' : 'Bookings'}</h1>
+        {id && status === 'ready' && <button type="button" className={button} disabled={busy} onClick={reload}>Refresh booking</button>}
         {!id && status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm font-medium">Status
             <select value={filter} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
@@ -130,7 +132,7 @@ export function BookingsPage({ id }: { id?: string }) {
           </div>
           {id && <a href={'/offers/' + booking.offerId} className="mt-3 inline-block text-sm font-medium text-sky-800 underline">View agreed offer</a>}
           {id && <BookingAgreement key={booking.offerId + ':' + booking.revision} offerId={booking.offerId} revision={booking.revision} />}
-          {id && <BookingCancellation booking={booking} onExpired={showSignIn} onCancelled={saved => setBookings([saved])} />}
+          {id && <BookingCancellation booking={booking} onBusy={setBusy} onReload={reload} onExpired={showSignIn} onCancelled={saved => setBookings([saved])} />}
         </li>)}
       </ul>
       {next && status === 'ready' && <button type="button" className={button}
@@ -139,13 +141,15 @@ export function BookingsPage({ id }: { id?: string }) {
   )
 }
 
-function BookingCancellation({ booking, onCancelled, onExpired }: {
+function BookingCancellation({ booking, onCancelled, onExpired, onBusy, onReload }: {
   booking: Booking; onCancelled: (booking: Booking) => void; onExpired: () => void
+  onBusy: (busy: boolean) => void; onReload: () => void
 }) {
   const beforeStart = useBeforeStart(booking.window.startsAt)
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [conflict, setConflict] = useState(false)
   const [details, setDetails] = useState<Cancellation | null>(null)
   const [detailsError, setDetailsError] = useState(false)
   const [detailsRetry, setDetailsRetry] = useState(0)
@@ -169,15 +173,18 @@ function BookingCancellation({ booking, onCancelled, onExpired }: {
     const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
     if (!reason) { setError('Enter a cancellation reason.'); return }
     setPending(true)
+    onBusy(true)
+    setConflict(false)
     setError('')
     try {
       onCancelled(await postJson<Booking>(path + '/cancel', { expectedVersion: booking.version, reason }))
     } catch (failure) {
       if (failure instanceof Error && failure.message === '401') { onExpired(); return }
+      setConflict(failure instanceof Error && failure.message === '409')
       setError(failure instanceof Error && failure.message === '409'
         ? 'This booking changed or has already started. Reload the page to check its status.'
         : 'Could not cancel the booking. Try again.')
-    } finally { setPending(false) }
+    } finally { setPending(false); onBusy(false) }
   }
 
   if (booking.status === 'CANCELLED') return (
@@ -200,9 +207,10 @@ function BookingCancellation({ booking, onCancelled, onExpired }: {
         <input name="reason" required maxLength={500} disabled={pending}
           className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" />
       </label>
-      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+      {error && <p className="text-sm text-red-700" role="alert">{error}{conflict && <> <button type="button"
+        className="underline" disabled={pending} onClick={onReload}>Reload booking</button></>}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={button + ' border-red-700 bg-red-700 text-white'} disabled={pending}>
+        <button className={button + ' border-red-700 bg-red-700 text-white'} disabled={pending || conflict}>
           {pending ? 'Cancelling…' : 'Confirm cancellation'}
         </button>
         <button type="button" className={button} disabled={pending} onClick={() => { setError(''); setEditing(false) }}>Keep booking</button>
