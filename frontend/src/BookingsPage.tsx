@@ -3,6 +3,7 @@ import { BookingAgreement } from './BookingAgreement'
 import { useEffect, useState, type FormEvent } from 'react'
 import { postJson } from './offerApi'
 import { useBeforeStart } from './useBeforeStart'
+import { BookingInterval } from './BookingInterval'
 
 type Booking = {
   id: string
@@ -119,9 +120,7 @@ export function BookingsPage({ id }: { id?: string }) {
                 {booking.channelName}
               </a>
               <p className="text-sm font-medium">{booking.status === 'CANCELLED' ? 'Cancelled' : 'Booked'}</p>
-              <p className="text-sm text-slate-700">
-                {formatDate.format(new Date(booking.window.startsAt))} – {formatDate.format(new Date(booking.window.endsAt))}
-              </p>
+              <BookingInterval startsAt={booking.window.startsAt} endsAt={booking.window.endsAt} />
               {!id && <a className="inline-block text-sm font-medium text-sky-800 underline"
                 href={'/bookings/' + booking.id + (filter ? '?' + new URLSearchParams({ status: filter }) : '')}>View booking</a>}
             </div>
