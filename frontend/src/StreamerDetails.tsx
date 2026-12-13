@@ -152,6 +152,16 @@ export function StreamerDetails({ id }: { id: string }) {
               <p className="break-words text-sm text-slate-600">{placement.position} · {placement.widthPx} × {placement.heightPx} px · {placement.durationSeconds} s</p>
               <p className="text-sm font-medium">{placement.minimumPrice === null ? 'Negotiable price' : (placement.negotiable ? 'From ' : '') + placement.minimumPrice.toFixed(2) + ' ' + placement.currency}</p>
               <p className="break-words text-sm text-slate-600">{placement.unrestrictedCategories ? 'All advertising categories' : placement.allowedCategories.join(', ')}</p>
+              {placement.zone ? <details className="py-2 text-sm">
+                <summary className="w-fit cursor-pointer font-medium text-sky-800">View allowed ad area</summary>
+                <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Allowed placement area"
+                  className="my-2 aspect-video w-full max-w-64 rounded border border-slate-300 bg-slate-100">
+                  <rect {...placement.zone} fill="#e0f2fe" stroke="#0369a1" strokeWidth="55" />
+                </svg>
+                <p>Left {placement.zone.x / 100}% · Top {placement.zone.y / 100}%</p>
+                <p>Width {placement.zone.width / 100}% · Height {placement.zone.height / 100}%</p>
+                <p className="mt-1 text-slate-600">Draw your proposed area inside this zone. The streamer reviews your offer before it is reserved.</p>
+              </details> : <p className="py-1 text-sm text-slate-600">Choose any area on the layout. The streamer reviews your offer before it is reserved.</p>}
               {canOffer && <button type="button" className="mt-2 rounded-lg bg-sky-100 px-3 py-2 text-sm font-semibold text-sky-900"
                 onClick={() => { setSelectedCategory(category); setSelectedPlacement(placement) }}>Make an offer</button>}
             </li>)}

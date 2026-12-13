@@ -4,6 +4,27 @@ import { expect, it, vi } from 'vitest'
 import { StreamerDetails } from './StreamerDetails'
 import { jsonResponse } from './test/offerFixture'
 
+it('shows placement geometry before an offer is opened and distinguishes unrestricted layouts', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/users/me') return jsonResponse({ roles: ['ADVERTISER'] })
+    if (path === '/api/catalog/streamers/channel') return jsonResponse({ channelId: 'channel', displayName: 'Demo streamer', platform: 'TWITCH' })
+    return jsonResponse([null, { x: 1000, y: 2000, width: 4000, height: 3000 }].map((zone, index) => ({
+      id: 'placement-' + index, channelId: 'channel', title: 'Banner ' + index, position: 'Custom',
+      widthPx: 320, heightPx: 180, durationSeconds: 60, minimumPrice: 10, currency: 'USD',
+      negotiable: false, zone, unrestrictedCategories: true, allowedCategories: [],
+    })))
+  }))
+  const user = userEvent.setup()
+  render(<StreamerDetails id="channel" />)
+  await user.click(await screen.findByText('View allowed ad area'))
+  const preview = screen.getByRole('img', { name: 'Allowed placement area' })
+  expect(preview.querySelector('rect')?.getAttribute('x')).toBe('1000')
+  expect(preview.querySelector('rect')?.getAttribute('height')).toBe('3000')
+  expect(screen.getByText('Width 40% · Height 30%')).toBeTruthy()
+  expect(screen.getByText('Choose any area on the layout. The streamer reviews your offer before it is reserved.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Send offer' })).toBeNull()
+})
+
 it('recovers channel details after a temporary failure without navigating away', async () => {
   let channels = 0
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
