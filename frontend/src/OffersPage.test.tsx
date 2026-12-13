@@ -6,6 +6,27 @@ import { jsonResponse, offerFixture } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
+it('distinguishes a reply needed from waiting on the other party without exposing recipient actions', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse([
+    offerFixture,
+    { ...offerFixture, id: 'waiting-offer', recipient: false, advertiser: true, revision: 4 },
+  ])))
+  render(<OffersPage />)
+  await screen.findByText('Revision 3 · Your response is needed')
+  expect(screen.getByText('Revision 5 · Waiting for the other party')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: 'Review and reserve' })).toHaveLength(1)
+})
+
+it('labels unsent drafts as unreserved and does not offer recipient acceptance', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse([
+    { ...offerFixture, status: 'DRAFT', advertiser: true, recipient: false, revision: 0 },
+  ])))
+  render(<OffersPage />)
+  await screen.findByText('Revision 1 · Draft — not sent or reserved')
+  expect(screen.getByRole('button', { name: 'Send draft' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Review and reserve' })).toBeNull()
+})
+
 it('restores a shared offer status and preserves the campaign when changing filters', async () => {
   window.history.replaceState(null, '', '/offers?campaign=campaign-one&status=PENDING')
   const fetch = vi.fn(async (_path: string) => jsonResponse([]))

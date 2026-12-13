@@ -201,6 +201,9 @@ export function OffersPage() {
                 <p className="font-medium">{terms.price.toFixed(2)} {terms.currency} · {terms.advertisingCategory}</p>
                 <p className="text-sm text-slate-700">{terms.startsAt ? new Date(terms.startsAt).toLocaleString('en') : 'Flexible start'} · {terms.durationSeconds} s</p>
                 <p className="text-sm text-slate-600">{offer.advertiser ? 'Your offer' : 'For your channel'} · {statusLabel[offer.status] ?? offer.status}</p>
+                <p className="text-sm font-medium text-sky-800">Revision {offer.revision + 1} · {canRespond
+                  ? 'Your response is needed'
+                  : open ? 'Waiting for the other party' : canSend ? 'Draft — not sent or reserved' : 'Negotiation closed'}</p>
                 {offer.bookingId && <a className={actionClass + ' inline-block text-sky-800'} href={'/bookings/' + offer.bookingId}>
                   View booking
                 </a>}
