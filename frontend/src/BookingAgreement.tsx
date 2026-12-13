@@ -36,6 +36,15 @@ export function BookingAgreement({ offerId, revision }: { offerId: string; revis
         <dt className="text-slate-600">Duration</dt><dd>{agreement.terms.durationSeconds} s</dd>
         <dt className="text-slate-600">Category</dt><dd className="break-words">{agreement.terms.advertisingCategory}</dd>
         <dt className="text-slate-600">Offer version</dt><dd>Revision {agreement.revision + 1}</dd>
+        <dt className="text-slate-600">Ad area</dt><dd>
+          <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Agreed ad area"
+            className="mb-2 aspect-video w-full max-w-64 rounded border border-slate-300 bg-slate-100">
+            <rect {...agreement.terms.rectangle} fill="#7dd3fc" stroke="#0369a1" strokeWidth="55" />
+          </svg>
+          <p>Left {agreement.terms.rectangle.x / 100}% · Top {agreement.terms.rectangle.y / 100}%</p>
+          <p>Width {agreement.terms.rectangle.width / 100}% · Height {agreement.terms.rectangle.height / 100}%</p>
+          <p className="mt-1 text-slate-600">Position agreed in this revision.</p>
+        </dd>
       </dl>
       <div className="space-y-2">
         {imageError ? <p role="alert" className="text-sm">Could not load the creative.{' '}
