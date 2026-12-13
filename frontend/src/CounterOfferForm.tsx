@@ -7,6 +7,7 @@ import { StreamAreaPicker, type Rectangle } from './StreamAreaPicker'
 import { postJson } from './offerApi'
 import { useBeforeStart } from './useBeforeStart'
 import { RevisionChanges } from './OfferHistory'
+import { OfferInterval } from './OfferInterval'
 
 const timeFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -105,6 +106,7 @@ export function CounterOfferForm({ offer, close, onSaved, onBusy, onConflict, on
         setError('')
       }} />
       <p>Draw the proposed ad area{placement.zone ? ' inside the outlined zone' : ''}. Red areas are reserved for the selected time.</p>
+      <OfferInterval startsAt={startsAt} seconds={seconds} />
       <StreamAreaPicker area={rectangle} onChange={setRectangle}
         zone={placement.zone} occupied={occupied ?? []} disabled={busy || !occupied} />
       {calendarLoading && <p role="status">Checking reservations…</p>}

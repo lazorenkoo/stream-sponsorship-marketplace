@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { StreamAreaPicker, type Rectangle } from './StreamAreaPicker'
 import type { Placement } from './StreamerDetails'
 import { useBeforeStart } from './useBeforeStart'
+import { OfferInterval } from './OfferInterval'
 
 type Creative = { id: string; title: string; format: string; widthPx: number; heightPx: number }
 type Draft = { id: string; version: number; status: string }
@@ -112,6 +113,7 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
           <label>Price ({placement.currency})<input type="number" name="price" required min={0} max={9999999999.99}
             step="0.01" className={input} readOnly={!placement.negotiable} defaultValue={placement.minimumPrice?.toFixed(2) ?? ''} /></label>
         </fieldset>
+        <OfferInterval startsAt={startInstant} seconds={seconds} />
         {creativeError && <p role="alert">Could not load your creatives. <button type="button"
           disabled={busy || !!draft} className="text-sky-800 underline"
           onClick={() => setCreativeReload(value => value + 1)}>Retry creatives</button></p>}

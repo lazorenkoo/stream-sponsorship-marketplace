@@ -6,6 +6,7 @@ import { CounterOfferForm } from './CounterOfferForm'
 import { OfferHistory } from './OfferHistory'
 import { OfferAcceptance } from './OfferAcceptance'
 import { CreativePreview } from './CreativePreview'
+import { OfferInterval } from './OfferInterval'
 
 export type Offer = {
   bookingId: string | null
@@ -219,7 +220,8 @@ export function OffersPage({ id }: { id?: string }) {
                   View linked campaign
                 </a>}
                 <p className="font-medium">{terms.price.toFixed(2)} {terms.currency} · {terms.advertisingCategory}</p>
-                <p className="text-sm text-slate-700">{terms.startsAt ? new Date(terms.startsAt).toLocaleString('en') : 'Flexible start'} · {terms.durationSeconds} s</p>
+                {terms.startsAt ? <OfferInterval startsAt={terms.startsAt} seconds={terms.durationSeconds} />
+                  : <p className="text-sm text-slate-700">Flexible start · {terms.durationSeconds} s</p>}
                 <p className="text-sm text-slate-600">{offer.advertiser ? 'Your offer' : 'For your channel'} · {statusLabel[offer.status] ?? offer.status}</p>
                 <p className="text-sm font-medium text-sky-800">Revision {offer.revision + 1} · {canRespond
                   ? 'Your response is needed'
