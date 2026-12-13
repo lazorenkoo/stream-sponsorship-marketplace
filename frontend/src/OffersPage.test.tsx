@@ -6,6 +6,26 @@ import { jsonResponse, offerFixture } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
+it('blocks repeat responses after a version conflict until current terms are reloaded', async () => {
+  let reads = 0
+  let writes = 0
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/auth/csrf') return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' })
+    if (init?.method === 'POST') { writes++; return jsonResponse({}, 409) }
+    return jsonResponse({ ...offerFixture, version: ++reads === 1 ? 3 : 4, revision: reads === 1 ? 2 : 3 })
+  }))
+  const user = userEvent.setup()
+  render(<OffersPage id="offer-one" />)
+  await user.click(await screen.findByRole('button', { name: 'Decline' }))
+  await screen.findByRole('button', { name: 'Reload current terms' })
+  expect(screen.getByRole('button', { name: 'Decline' }).matches(':disabled')).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Decline' }))
+  expect(writes).toBe(1)
+  await user.click(screen.getByRole('button', { name: 'Reload current terms' }))
+  await screen.findByText('Revision 4 · Your response is needed')
+  expect(screen.getByRole('button', { name: 'Decline' }).matches(':disabled')).toBe(false)
+})
+
 it('keeps inbox status and campaign context on direct offer links', async () => {
   window.history.replaceState(null, '', '/offers?campaign=one&status=PENDING')
   vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([offerFixture])))
@@ -20,7 +40,7 @@ it('keeps the filtered inbox destination when an offer link requires sign-in', a
   render(<OffersPage id="12345678-1234-1234-1234-123456789abc" />)
   const login = await screen.findByRole('link', { name: 'Log in' })
   expect(new URL(login.getAttribute('href')!, window.location.origin).searchParams.get('returnTo')).toBe(window.location.pathname + window.location.search)
-  expect(screen.getByRole('link', { name: '← All offers', exact: true }).getAttribute('href')).toBe('/offers?campaign=one&status=PENDING')
+  expect(screen.getByRole('link', { name: '← All offers' }).getAttribute('href')).toBe('/offers?campaign=one&status=PENDING')
 })
 
 it('loads a private offer directly without paging through the inbox', async () => {

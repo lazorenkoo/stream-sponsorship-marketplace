@@ -64,6 +64,7 @@ export function OffersPage({ id }: { id?: string }) {
   const [withdrawing, setWithdrawing] = useState('')
   const [countering, setCountering] = useState('')
   const [accepting, setAccepting] = useState('')
+  const [staleOffers, setStaleOffers] = useState<string[]>([])
   const inboxQuery = new URLSearchParams()
   if (campaignId) inboxQuery.set('campaign', campaignId)
   if (filter) inboxQuery.set('status', filter)
@@ -104,6 +105,7 @@ export function OffersPage({ id }: { id?: string }) {
   }, [cursor, retry, campaignId, filter, id])
 
   function reload() {
+    setStaleOffers([])
     setStatus('loading')
     setCursor('')
     setNext('')
@@ -120,7 +122,7 @@ export function OffersPage({ id }: { id?: string }) {
   }
 
   async function respond(offer: Offer, action: Action) {
-    if (busy) return
+    if (busy || staleOffers.includes(offer.id)) return
     setBusy(offer.id)
     setError('')
     setMessage('')
@@ -145,6 +147,11 @@ export function OffersPage({ id }: { id?: string }) {
     } catch (failure) {
       if (failure instanceof Error && failure.message === '401') { showSignIn(); return }
       const conflict = failure instanceof Error && failure.message === '409'
+      if (conflict) {
+        setStaleOffers(previous => [...new Set([...previous, offer.id])])
+        setCountering('')
+        setWithdrawing('')
+      }
       if (action === 'accept' && conflict) setAccepting('')
       setError(conflict
         ? 'This offer changed or the placement is unavailable. Refresh before trying again.'
@@ -216,6 +223,9 @@ export function OffersPage({ id }: { id?: string }) {
                 {offer.bookingId && <a className={actionClass + ' inline-block text-sky-800'} href={'/bookings/' + offer.bookingId}>
                   View booking
                 </a>}
+                {staleOffers.includes(offer.id) && <p role="alert" className="text-sm text-red-700">Refresh this offer before responding again. <button type="button"
+                  disabled={!!busy} className="underline" onClick={reload}>Reload current terms</button></p>}
+                <fieldset disabled={staleOffers.includes(offer.id)} className="space-y-2">
                 {canRespond && countering !== offer.id && <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={!!busy || !terms.startsAt || accepting === offer.id + ':' + offer.version}
                     onClick={() => { setError(''); setAccepting(offer.id + ':' + offer.version) }}
@@ -249,6 +259,7 @@ export function OffersPage({ id }: { id?: string }) {
                     : <button type="button" disabled={!!busy} className={actionClass}
                       onClick={() => setWithdrawing(offer.id)}>Withdraw offer</button>)}
                 </div>}
+                </fieldset>
                 <OfferHistory key={offer.id + ':' + offer.revision} offerId={offer.id} />
                 <OfferActivity key={offer.id + ':' + offer.version} offerId={offer.id} />
               </div>
