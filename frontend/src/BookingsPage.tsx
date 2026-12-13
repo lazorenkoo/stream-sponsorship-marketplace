@@ -128,6 +128,7 @@ export function BookingsPage({ id }: { id?: string }) {
               <rect {...booking.window.rectangle} fill="#7dd3fc" stroke="#0369a1" strokeWidth="45" />
             </svg>
           </div>
+          {id && <a href={'/offers/' + booking.offerId} className="mt-3 inline-block text-sm font-medium text-sky-800 underline">View agreed offer</a>}
           {id && <BookingAgreement key={booking.offerId + ':' + booking.revision} offerId={booking.offerId} revision={booking.revision} />}
           {id && <BookingCancellation booking={booking} onExpired={showSignIn} onCancelled={saved => setBookings([saved])} />}
         </li>)}

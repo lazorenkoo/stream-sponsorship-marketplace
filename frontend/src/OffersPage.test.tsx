@@ -6,6 +6,23 @@ import { jsonResponse, offerFixture } from './test/offerFixture'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
+it('loads a private offer directly without paging through the inbox', async () => {
+  const fetch = vi.fn(async (_path: string) => jsonResponse(offerFixture))
+  vi.stubGlobal('fetch', fetch)
+  render(<OffersPage id="offer-one" />)
+  await screen.findByRole('heading', { name: 'Lower banner' })
+  expect(fetch.mock.calls[0][0]).toBe('/api/offers/offer-one')
+  expect(screen.getByRole('button', { name: 'Refresh offer' })).toBeTruthy()
+  expect(screen.queryByLabelText('Status')).toBeNull()
+})
+
+it('does not expose offer content when the direct link is unavailable', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({}, 404)))
+  render(<OffersPage id="private-offer" />)
+  await screen.findByText('This offer is unavailable.')
+  expect(screen.queryByRole('button', { name: 'Review and reserve' })).toBeNull()
+})
+
 it('distinguishes a reply needed from waiting on the other party without exposing recipient actions', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse([
     offerFixture,

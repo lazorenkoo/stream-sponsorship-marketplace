@@ -3,7 +3,7 @@ export function safeReturnTo(value: string | null, origin: string): string {
   try {
     const target = new URL(value, origin)
     if (target.origin !== origin) return '/'
-    const page = /^\/(?:|offers|bookings(?:\/[0-9a-f-]{36})?|creatives|profile|streamers\/[0-9a-f-]{36}|campaigns(?:\/(?:manage|activity|[0-9a-f-]{36}))?)$/i
+    const page = /^\/(?:|offers(?:\/[0-9a-f-]{36})?|bookings(?:\/[0-9a-f-]{36})?|creatives|profile|streamers\/[0-9a-f-]{36}|campaigns(?:\/(?:manage|activity|[0-9a-f-]{36}))?)$/i
     if (!page.test(target.pathname)) return '/'
     return target.pathname + target.search + target.hash
   } catch {

@@ -46,7 +46,7 @@ const statusLabel: Record<string, string> = {
 const pageSize = 20
 const actionClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50'
 
-export function OffersPage() {
+export function OffersPage({ id }: { id?: string }) {
   const campaignId = new URLSearchParams(window.location.search).get('campaign')
   const [filter, setFilter] = useState(() => {
     const value = new URLSearchParams(window.location.search).get('status') ?? ''
@@ -83,12 +83,13 @@ export function OffersPage() {
     if (filter) query.set('status', filter)
     if (campaignId) query.set('campaignId', campaignId)
     if (cursor) query.set('after', cursor)
-    fetch('/api/offers?' + query, { signal: controller.signal, cache: 'no-store' })
+    fetch(id ? '/api/offers/' + id : '/api/offers?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
         if (controller.signal.aborted) return
         if (response.status === 401) { showSignIn(); return }
+        if (response.status === 404 && id) { setOffers([]); setStatus('missing'); return }
         if (!response.ok) throw new Error()
-        const page: Offer[] = await response.json()
+        const page: Offer[] = id ? [await response.json()] : await response.json()
         if (controller.signal.aborted) return
         setOffers(previous => [...(cursor ? previous : []), ...page.slice(0, pageSize)])
         setNext(page.length > pageSize ? page[pageSize - 1].id : '')
@@ -96,7 +97,7 @@ export function OffersPage() {
       })
       .catch(() => { if (!controller.signal.aborted) setStatus('error') })
     return () => controller.abort()
-  }, [cursor, retry, campaignId, filter])
+  }, [cursor, retry, campaignId, filter, id])
 
   function reload() {
     setStatus('loading')
@@ -111,7 +112,7 @@ export function OffersPage() {
 
   function saveOffer(saved: Offer) {
     setOffers(previous => previous.map(item => item.id === saved.id ? saved : item))
-    if (filter && saved.status !== filter) reload()
+    if (!id && filter && saved.status !== filter) reload()
   }
 
   async function respond(offer: Offer, action: Action) {
@@ -149,8 +150,9 @@ export function OffersPage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-8 text-slate-900">
-      <h1 className="text-2xl font-semibold">{campaignId ? 'Campaign offers' : 'Offers'}</h1>
-      {status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
+      {id && <a href="/offers" className="text-sm font-medium text-sky-800 underline">← All offers</a>}
+      <h1 className="text-2xl font-semibold">{id ? 'Offer details' : campaignId ? 'Campaign offers' : 'Offers'}</h1>
+      {!id && status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm font-medium">Status
           <select value={filter} disabled={!!busy} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
             onChange={event => {
@@ -174,6 +176,8 @@ export function OffersPage() {
         <a href="/offers" className="underline">All offers</a>
       </div>}
       {status === 'loading' && <p role="status">Loading offers…</p>}
+      {status === 'missing' && <p>This offer is unavailable.</p>}
+      {id && status === 'ready' && <button type="button" className={actionClass} disabled={!!busy} onClick={reload}>Refresh offer</button>}
       {status === 'guest' && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to view your offers.</p>}
       {status === 'error' && <p role="alert">Could not load offers. <button type="button" className="underline"
         onClick={() => { setStatus('loading'); setRetry(value => value + 1) }}>Try again</button></p>}
@@ -193,6 +197,7 @@ export function OffersPage() {
             <li key={offer.id} className="grid gap-4 rounded-xl border border-sky-100 bg-white p-4 sm:grid-cols-[1fr_12rem]">
               <div className="space-y-2">
                 <h2 className="break-words font-semibold">{offer.placementTitle}</h2>
+                {!id && <a href={'/offers/' + offer.id} className="inline-block text-sm font-medium text-sky-800 underline">View offer</a>}
                 <a className="inline-block break-words text-sm font-medium text-sky-800 underline"
                   href={'/streamers/' + offer.channelId}>{offer.channelName}</a>
                 {offer.campaignId && <a href={'/campaigns/' + offer.campaignId} className="text-sm font-medium text-sky-800 underline">
