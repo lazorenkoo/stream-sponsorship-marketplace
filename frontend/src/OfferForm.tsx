@@ -24,6 +24,8 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [creativeError, setCreativeError] = useState(false)
+  const [creativeReload, setCreativeReload] = useState(0)
 
   const selectedCreative = creatives?.find(creative => creative.id === creativeId)
   const startsAt = Date.parse(chosenInstant ?? start)
@@ -37,6 +39,7 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
 
   useEffect(() => {
     const controller = new AbortController()
+    setCreativeError(false)
     async function load() {
       const available: Creative[] = []
       let after = ''
@@ -52,9 +55,9 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
       }
       if (!controller.signal.aborted) setCreatives(available)
     }
-    load().catch(() => { if (!controller.signal.aborted) setError('Could not load your creatives. Reopen the form to retry.') })
+    load().catch(() => { if (!controller.signal.aborted) setCreativeError(true) })
     return () => controller.abort()
-  }, [])
+  }, [creativeReload])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -89,11 +92,11 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
         <button type="button" disabled={busy} onClick={close} className="text-sm text-sky-800 underline">Close</button>
       </div>
       {sent ? <p role="status">Offer sent. The streamer can now review it.{' '}
-        <a href="/offers" className="text-sky-800 underline">View offers</a>
+        <a href={'/offers/' + draft!.id} className="text-sky-800 underline">View offer</a>
       </p> : <>
         <fieldset disabled={busy || !!draft} className="grid gap-3 sm:grid-cols-2">
           <label>Creative<select name="creativeId" required className={input} value={creativeId} onChange={event => setCreativeId(event.target.value)}>
-            <option value="">{creatives === null ? 'Loading creatives…' : 'Choose a creative'}</option>
+            <option value="">{creativeError ? 'Creatives unavailable' : creatives === null ? 'Loading creatives…' : 'Choose a creative'}</option>
             {creatives?.map(creative => <option key={creative.id} value={creative.id}>{creative.title}</option>)}
           </select></label>
           <label>Advertising category
@@ -109,6 +112,9 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
           <label>Price ({placement.currency})<input type="number" name="price" required min={0} max={9999999999.99}
             step="0.01" className={input} readOnly={!placement.negotiable} defaultValue={placement.minimumPrice?.toFixed(2) ?? ''} /></label>
         </fieldset>
+        {creativeError && <p role="alert">Could not load your creatives. <button type="button"
+          disabled={busy || !!draft} className="text-sky-800 underline"
+          onClick={() => setCreativeReload(value => value + 1)}>Retry creatives</button></p>}
         {selectedCreative && <SelectedCreative key={selectedCreative.id} creative={selectedCreative} />}
         {!draft && <PlacementHours placementId={placement.id} duration={seconds} onChoose={instant => {
           if (busy || instant === startInstant) return
@@ -135,8 +141,8 @@ export function OfferForm({ channelId, campaignId, initialCategory, placement, c
         </details>}
         {blocked && <p role="alert">The selected area overlaps a reservation.</p>}
         {startInstant && !future && <p role="alert">Choose a start time in the future.</p>}
-        {error && <p role="alert" className="text-red-700">{error}{draft && <> <a href="/offers"
-          className="underline">Open saved drafts</a></>}</p>}
+        {error && <p role="alert" className="text-red-700">{error}{draft && <> <a href={'/offers/' + draft.id}
+          className="underline">Open saved draft</a></>}</p>}
         <button className={primary} disabled={busy || !future || !occupied || !rectangle?.width || !rectangle.height || !!blocked || !creatives?.length}>
           {busy ? 'Sending…' : draft ? 'Retry sending' : 'Send offer'}
         </button>
