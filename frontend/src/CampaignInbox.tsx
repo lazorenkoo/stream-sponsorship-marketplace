@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
+import { ParticipationHistory } from './ParticipationHistory'
 
 type Request = {
-  id: string; channelId: string; version: number; createdAt: string
+  id: string; channelId: string; version: number; createdAt: string; initiatedBy: string
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
 }
 type Entry = Request & { channelName?: string }
@@ -98,6 +99,7 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
             ? <a className="break-words font-medium text-sky-800 underline" href={'/streamers/' + entry.channelId}>{entry.channelName}</a>
             : <p className="break-words text-sm">Channel {entry.channelId}</p>}
           <p className="text-sm text-slate-600">{labels[entry.status]} · {new Date(entry.createdAt).toLocaleDateString('en')}</p>
+          <ParticipationHistory key={entry.id + ':' + entry.version} id={entry.id} direction={direction} initiatedBy={entry.initiatedBy} />
         </div>
         {published && entry.status === 'ACCEPTED' && entry.channelName && <a className={button + ' bg-sky-700 text-white'}
           href={'/streamers/' + entry.channelId + '?campaign=' + encodeURIComponent(campaignId)}>Make campaign offer</a>}

@@ -2,6 +2,7 @@ import { authLink } from './authNavigation'
 import { useEffect, useState } from 'react'
 import { statusLabels, type Participation } from './CampaignDetails'
 import { postJson } from './offerApi'
+import { ParticipationHistory } from './ParticipationHistory'
 import type { PublishedCampaign } from './StreamerCatalog'
 
 type Activity = Participation & { campaignId: string; initiatedBy: string }
@@ -150,6 +151,7 @@ export function CampaignActivity() {
           {entry.direction === 'INVITATION' ? 'Invitation' : 'Application'} · {statusLabels[entry.status]}
         </p>
         <h2 className="break-words font-semibold">{entry.title ?? 'Campaign unavailable'}</h2>
+        <ParticipationHistory key={entry.id + ':' + entry.version} id={entry.id} direction={entry.direction} initiatedBy={entry.initiatedBy} />
         {entry.channel && <p className="break-words text-sm text-slate-600">{entry.channel.displayName}</p>}
         {entry.title && <a href={'/campaigns/' + entry.campaignId} className="inline-block text-sm font-medium text-sky-800 underline">
           View campaign
