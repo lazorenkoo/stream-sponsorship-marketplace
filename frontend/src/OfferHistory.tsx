@@ -6,6 +6,7 @@ export type Revision = {
   proposedByRole: string
   createdAt: string
   terms: {
+    creativeId?: string
     price: number
     currency: string
     startsAt: string | null
@@ -53,12 +54,13 @@ function Revisions({ offerId }: { offerId: string }) {
 
   return <div className="mt-2 space-y-2 text-sm">
     <ol className="divide-y divide-slate-200 rounded-lg bg-slate-50">
-      {revisions.map(({ revision, proposedByRole, createdAt, terms }) => <li key={revision} className="space-y-1 p-2">
+      {revisions.map(({ revision, proposedByRole, createdAt, terms }, index) => <li key={revision} className="space-y-1 p-2">
         <p className="font-medium">Revision {revision + 1} · {proposedByRole === 'ADVERTISER' ? 'Advertiser' : 'Streamer'}</p>
         <p className="text-slate-600">{dateTime.format(new Date(createdAt))}</p>
         <p>{terms.price.toFixed(2)} {terms.currency} · {terms.durationSeconds} s · {terms.startsAt
           ? dateTime.format(new Date(terms.startsAt)) : 'Flexible start'}</p>
         <p className="break-words text-slate-600">{terms.advertisingCategory}</p>
+        {revisions[index + 1]?.revision === revision - 1 && <RevisionChanges current={terms} previous={revisions[index + 1].terms} />}
         <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Ad area in this revision"
           className="aspect-video w-32 rounded bg-slate-200">
           <rect {...terms.rectangle} fill="#7dd3fc" stroke="#0369a1" strokeWidth="55" />
@@ -73,4 +75,19 @@ function Revisions({ offerId }: { offerId: string }) {
     {status === 'ready' && next !== null && <button type="button" className="text-sky-800 underline"
       onClick={() => { setStatus('loading'); setBefore(next) }}>Show earlier revisions</button>}
   </div>
+}
+
+export function RevisionChanges({ current, previous }: { current: Revision['terms']; previous: Revision['terms'] }) {
+  const changes = [
+    current.price !== previous.price || current.currency !== previous.currency ? 'Price' : '',
+    current.startsAt !== previous.startsAt ? 'Start time' : '',
+    current.durationSeconds !== previous.durationSeconds ? 'Duration' : '',
+    current.advertisingCategory !== previous.advertisingCategory ? 'Category' : '',
+    current.creativeId && previous.creativeId && current.creativeId !== previous.creativeId ? 'Creative' : '',
+    current.rectangle.x !== previous.rectangle.x || current.rectangle.y !== previous.rectangle.y ? 'Ad position' : '',
+    current.rectangle.width !== previous.rectangle.width || current.rectangle.height !== previous.rectangle.height ? 'Ad size' : '',
+  ].filter(Boolean)
+  return <p className="text-sm font-medium text-sky-800">{changes.length
+    ? 'Changed from previous revision: ' + changes.join(', ')
+    : 'Same terms as the previous revision'}</p>
 }

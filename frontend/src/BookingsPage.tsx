@@ -1,6 +1,9 @@
+import { authLink } from './authNavigation'
 import { BookingAgreement } from './BookingAgreement'
 import { useEffect, useState, type FormEvent } from 'react'
 import { postJson } from './offerApi'
+import { useBeforeStart } from './useBeforeStart'
+import { BookingInterval } from './BookingInterval'
 
 type Booking = {
   id: string
@@ -29,7 +32,18 @@ export function BookingsPage({ id }: { id?: string }) {
   const [next, setNext] = useState<string | null>(null)
   const [status, setStatus] = useState('loading')
   const [refresh, setRefresh] = useState(0)
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('status') ?? ''
+    return value === 'BOOKED' || value === 'CANCELLED' ? value : ''
+  })
+  const [busy, setBusy] = useState(false)
+  const inboxHref = '/bookings' + (filter ? '?' + new URLSearchParams({ status: filter }) : '')
+
+  function showSignIn() {
+    setBookings([])
+    setNext(null)
+    setStatus('guest')
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -41,7 +55,7 @@ export function BookingsPage({ id }: { id?: string }) {
     async function load() {
       const response = await fetch(path, { signal: controller.signal, cache: 'no-store' })
       if (controller.signal.aborted) return
-      if (response.status === 401) { setStatus('guest'); return }
+      if (response.status === 401) { showSignIn(); return }
       if (response.status === 404) { setStatus('missing'); return }
       if (!response.ok) throw new Error()
 
@@ -68,13 +82,21 @@ export function BookingsPage({ id }: { id?: string }) {
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-8 text-slate-900">
-      {id && <a className="text-sm font-medium text-sky-800 hover:underline" href="/bookings">← All bookings</a>}
+      {id && <a className="text-sm font-medium text-sky-800 hover:underline" href={inboxHref}>← All bookings</a>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{id ? 'Booking details' : 'Bookings'}</h1>
+        {id && status === 'ready' && <button type="button" className={button} disabled={busy} onClick={reload}>Refresh booking</button>}
         {!id && status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm font-medium">Status
             <select value={filter} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
-              onChange={event => { setFilter(event.target.value); reload() }}>
+              onChange={event => {
+                setFilter(event.target.value)
+                const url = new URL(window.location.href)
+                if (event.target.value) url.searchParams.set('status', event.target.value)
+                else url.searchParams.delete('status')
+                window.history.replaceState(window.history.state, '', url)
+                reload()
+              }}>
               <option value="">All bookings</option>
               <option value="BOOKED">Booked</option>
               <option value="CANCELLED">Cancelled</option>
@@ -84,7 +106,7 @@ export function BookingsPage({ id }: { id?: string }) {
         </div>}
       </div>
       {status === 'loading' && <p role="status">Loading bookings…</p>}
-      {status === 'guest' && <p><a className="text-sky-800 underline" href="/login">Log in</a> to view your bookings.</p>}
+      {status === 'guest' && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to view your bookings.</p>}
       {status === 'missing' && <p>This booking is unavailable.</p>}
       {status === 'error' && <p role="alert">Could not load bookings. <button type="button" className="underline"
         onClick={reload}>Try again</button></p>}
@@ -98,19 +120,18 @@ export function BookingsPage({ id }: { id?: string }) {
                 {booking.channelName}
               </a>
               <p className="text-sm font-medium">{booking.status === 'CANCELLED' ? 'Cancelled' : 'Booked'}</p>
-              <p className="text-sm text-slate-700">
-                {formatDate.format(new Date(booking.window.startsAt))} – {formatDate.format(new Date(booking.window.endsAt))}
-              </p>
+              <BookingInterval startsAt={booking.window.startsAt} endsAt={booking.window.endsAt} />
               {!id && <a className="inline-block text-sm font-medium text-sky-800 underline"
-                href={'/bookings/' + booking.id}>View booking</a>}
+                href={'/bookings/' + booking.id + (filter ? '?' + new URLSearchParams({ status: filter }) : '')}>View booking</a>}
             </div>
             <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Reserved ad area"
               className="aspect-video w-full rounded-lg bg-slate-100">
               <rect {...booking.window.rectangle} fill="#7dd3fc" stroke="#0369a1" strokeWidth="45" />
             </svg>
           </div>
+          {id && <a href={'/offers/' + booking.offerId} className="mt-3 inline-block text-sm font-medium text-sky-800 underline">View agreed offer</a>}
           {id && <BookingAgreement key={booking.offerId + ':' + booking.revision} offerId={booking.offerId} revision={booking.revision} />}
-          {id && <BookingCancellation booking={booking} onCancelled={saved => setBookings([saved])} />}
+          {id && <BookingCancellation booking={booking} onBusy={setBusy} onReload={reload} onExpired={showSignIn} onCancelled={saved => setBookings([saved])} />}
         </li>)}
       </ul>
       {next && status === 'ready' && <button type="button" className={button}
@@ -119,10 +140,15 @@ export function BookingsPage({ id }: { id?: string }) {
   )
 }
 
-function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCancelled: (booking: Booking) => void }) {
+function BookingCancellation({ booking, onCancelled, onExpired, onBusy, onReload }: {
+  booking: Booking; onCancelled: (booking: Booking) => void; onExpired: () => void
+  onBusy: (busy: boolean) => void; onReload: () => void
+}) {
+  const beforeStart = useBeforeStart(booking.window.startsAt)
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [conflict, setConflict] = useState(false)
   const [details, setDetails] = useState<Cancellation | null>(null)
   const [detailsError, setDetailsError] = useState(false)
   const [detailsRetry, setDetailsRetry] = useState(0)
@@ -146,14 +172,18 @@ function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCan
     const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
     if (!reason) { setError('Enter a cancellation reason.'); return }
     setPending(true)
+    onBusy(true)
+    setConflict(false)
     setError('')
     try {
       onCancelled(await postJson<Booking>(path + '/cancel', { expectedVersion: booking.version, reason }))
     } catch (failure) {
+      if (failure instanceof Error && failure.message === '401') { onExpired(); return }
+      setConflict(failure instanceof Error && failure.message === '409')
       setError(failure instanceof Error && failure.message === '409'
         ? 'This booking changed or has already started. Reload the page to check its status.'
         : 'Could not cancel the booking. Try again.')
-    } finally { setPending(false) }
+    } finally { setPending(false); onBusy(false) }
   }
 
   if (booking.status === 'CANCELLED') return (
@@ -167,7 +197,7 @@ function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCan
         : <p role="status">Loading cancellation details…</p>}
     </div>
   )
-  if (Date.parse(booking.window.startsAt) <= Date.now()) return null
+  if (!beforeStart) return <p className="mt-3 text-sm text-slate-600">The placement has started. This booking can no longer be cancelled.</p>
   if (!editing) return <button type="button" className={button + ' mt-3 text-red-700'} onClick={() => setEditing(true)}>Cancel booking</button>
 
   return (
@@ -176,9 +206,10 @@ function BookingCancellation({ booking, onCancelled }: { booking: Booking; onCan
         <input name="reason" required maxLength={500} disabled={pending}
           className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" />
       </label>
-      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+      {error && <p className="text-sm text-red-700" role="alert">{error}{conflict && <> <button type="button"
+        className="underline" disabled={pending} onClick={onReload}>Reload booking</button></>}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={button + ' border-red-700 bg-red-700 text-white'} disabled={pending}>
+        <button className={button + ' border-red-700 bg-red-700 text-white'} disabled={pending || conflict}>
           {pending ? 'Cancelling…' : 'Confirm cancellation'}
         </button>
         <button type="button" className={button} disabled={pending} onClick={() => { setError(''); setEditing(false) }}>Keep booking</button>

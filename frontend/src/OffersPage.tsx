@@ -1,8 +1,12 @@
+import { authLink } from './authNavigation'
 import { OfferActivity } from './OfferActivity'
 import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
 import { CounterOfferForm } from './CounterOfferForm'
 import { OfferHistory } from './OfferHistory'
+import { OfferAcceptance } from './OfferAcceptance'
+import { CreativePreview } from './CreativePreview'
+import { OfferInterval } from './OfferInterval'
 
 export type Offer = {
   bookingId: string | null
@@ -44,9 +48,12 @@ const statusLabel: Record<string, string> = {
 const pageSize = 20
 const actionClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50'
 
-export function OffersPage() {
+export function OffersPage({ id }: { id?: string }) {
   const campaignId = new URLSearchParams(window.location.search).get('campaign')
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('status') ?? ''
+    return Object.hasOwn(statusLabel, value) ? value : ''
+  })
   const [offers, setOffers] = useState<Offer[]>([])
   const [cursor, setCursor] = useState('')
   const [next, setNext] = useState('')
@@ -57,7 +64,27 @@ export function OffersPage() {
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [withdrawing, setWithdrawing] = useState('')
+  const [declining, setDeclining] = useState('')
   const [countering, setCountering] = useState('')
+  const [accepting, setAccepting] = useState('')
+  const [staleOffers, setStaleOffers] = useState<string[]>([])
+  const inboxQuery = new URLSearchParams()
+  if (campaignId) inboxQuery.set('campaign', campaignId)
+  if (filter) inboxQuery.set('status', filter)
+  const context = inboxQuery.size ? '?' + inboxQuery : ''
+
+  function showSignIn() {
+    setOffers([])
+    setNext('')
+    setAccepting('')
+    setCountering('')
+    setWithdrawing('')
+    setError('')
+    setMessage('')
+    setBookingId('')
+    setStatus('guest')
+    setDeclining('')
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -65,12 +92,13 @@ export function OffersPage() {
     if (filter) query.set('status', filter)
     if (campaignId) query.set('campaignId', campaignId)
     if (cursor) query.set('after', cursor)
-    fetch('/api/offers?' + query, { signal: controller.signal, cache: 'no-store' })
+    fetch(id ? '/api/offers/' + id : '/api/offers?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
         if (controller.signal.aborted) return
-        if (response.status === 401) { setStatus('guest'); return }
+        if (response.status === 401) { showSignIn(); return }
+        if (response.status === 404 && id) { setOffers([]); setStatus('missing'); return }
         if (!response.ok) throw new Error()
-        const page: Offer[] = await response.json()
+        const page: Offer[] = id ? [await response.json()] : await response.json()
         if (controller.signal.aborted) return
         setOffers(previous => [...(cursor ? previous : []), ...page.slice(0, pageSize)])
         setNext(page.length > pageSize ? page[pageSize - 1].id : '')
@@ -78,25 +106,28 @@ export function OffersPage() {
       })
       .catch(() => { if (!controller.signal.aborted) setStatus('error') })
     return () => controller.abort()
-  }, [cursor, retry, campaignId, filter])
+  }, [cursor, retry, campaignId, filter, id])
 
   function reload() {
+    setDeclining('')
+    setStaleOffers([])
     setStatus('loading')
     setCursor('')
     setNext('')
     setOffers([])
     setCountering('')
+    setAccepting('')
     setWithdrawing('')
     setRetry(value => value + 1)
   }
 
   function saveOffer(saved: Offer) {
     setOffers(previous => previous.map(item => item.id === saved.id ? saved : item))
-    if (filter && saved.status !== filter) reload()
+    if (!id && filter && saved.status !== filter) reload()
   }
 
   async function respond(offer: Offer, action: Action) {
-    if (busy) return
+    if (busy || staleOffers.includes(offer.id)) return
     setBusy(offer.id)
     setError('')
     setMessage('')
@@ -116,9 +147,18 @@ export function OffersPage() {
       }
       saveOffer(result)
       setWithdrawing('')
+      setAccepting('')
       setMessage(confirmations[action])
     } catch (failure) {
-      setError(failure instanceof Error && failure.message === '409'
+      if (failure instanceof Error && failure.message === '401') { showSignIn(); return }
+      const conflict = failure instanceof Error && failure.message === '409'
+      if (conflict) {
+        setStaleOffers(previous => [...new Set([...previous, offer.id])])
+        setCountering('')
+        setWithdrawing('')
+      }
+      if (action === 'accept' && conflict) setAccepting('')
+      setError(conflict
         ? 'This offer changed or the placement is unavailable. Refresh before trying again.'
         : 'Could not respond to this offer. Try again.')
     } finally { setBusy('') }
@@ -126,11 +166,19 @@ export function OffersPage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-8 text-slate-900">
-      <h1 className="text-2xl font-semibold">{campaignId ? 'Campaign offers' : 'Offers'}</h1>
-      {status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
+      {id && <a href={'/offers' + context} className="text-sm font-medium text-sky-800 underline">← All offers</a>}
+      <h1 className="text-2xl font-semibold">{id ? 'Offer details' : campaignId ? 'Campaign offers' : 'Offers'}</h1>
+      {!id && status !== 'guest' && <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm font-medium">Status
           <select value={filter} disabled={!!busy} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
-            onChange={event => { setFilter(event.target.value); setError(''); setMessage(''); setBookingId(''); reload() }}>
+            onChange={event => {
+              setFilter(event.target.value)
+              const url = new URL(window.location.href)
+              if (event.target.value) url.searchParams.set('status', event.target.value)
+              else url.searchParams.delete('status')
+              window.history.replaceState(window.history.state, '', url)
+              setError(''); setMessage(''); setBookingId(''); reload()
+            }}>
             <option value="">All offers</option>
             {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -144,7 +192,9 @@ export function OffersPage() {
         <a href="/offers" className="underline">All offers</a>
       </div>}
       {status === 'loading' && <p role="status">Loading offers…</p>}
-      {status === 'guest' && <p><a className="text-sky-800 underline" href="/login">Log in</a> to view your offers.</p>}
+      {status === 'missing' && <p>This offer is unavailable.</p>}
+      {id && status === 'ready' && <button type="button" className={actionClass} disabled={!!busy} onClick={reload}>Refresh offer</button>}
+      {status === 'guest' && <p><a className="text-sky-800 underline" href={authLink('/login')}>Log in</a> to view your offers.</p>}
       {status === 'error' && <p role="alert">Could not load offers. <button type="button" className="underline"
         onClick={() => { setStatus('loading'); setRetry(value => value + 1) }}>Try again</button></p>}
       {status === 'ready' && offers.length === 0 && <p>{filter ? 'No offers match this status.' : 'No offers yet.'}</p>}
@@ -163,26 +213,54 @@ export function OffersPage() {
             <li key={offer.id} className="grid gap-4 rounded-xl border border-sky-100 bg-white p-4 sm:grid-cols-[1fr_12rem]">
               <div className="space-y-2">
                 <h2 className="break-words font-semibold">{offer.placementTitle}</h2>
+                {!id && <a href={'/offers/' + offer.id + context} className="inline-block text-sm font-medium text-sky-800 underline">View offer</a>}
                 <a className="inline-block break-words text-sm font-medium text-sky-800 underline"
                   href={'/streamers/' + offer.channelId}>{offer.channelName}</a>
                 {offer.campaignId && <a href={'/campaigns/' + offer.campaignId} className="text-sm font-medium text-sky-800 underline">
                   View linked campaign
                 </a>}
                 <p className="font-medium">{terms.price.toFixed(2)} {terms.currency} · {terms.advertisingCategory}</p>
-                <p className="text-sm text-slate-700">{terms.startsAt ? new Date(terms.startsAt).toLocaleString('en') : 'Flexible start'} · {terms.durationSeconds} s</p>
+                {terms.startsAt ? <OfferInterval startsAt={terms.startsAt} seconds={terms.durationSeconds} />
+                  : <p className="text-sm text-slate-700">Flexible start · {terms.durationSeconds} s</p>}
                 <p className="text-sm text-slate-600">{offer.advertiser ? 'Your offer' : 'For your channel'} · {statusLabel[offer.status] ?? offer.status}</p>
+                <p className="text-sm font-medium text-sky-800">Revision {offer.revision + 1} · {canRespond
+                  ? 'Your response is needed'
+                  : open ? 'Waiting for the other party' : canSend ? 'Draft — not sent or reserved' : 'Negotiation closed'}</p>
                 {offer.bookingId && <a className={actionClass + ' inline-block text-sky-800'} href={'/bookings/' + offer.bookingId}>
                   View booking
                 </a>}
+                {staleOffers.includes(offer.id) && <p role="alert" className="text-sm text-red-700">Refresh this offer before responding again. <button type="button"
+                  disabled={!!busy} className="underline" onClick={reload}>Reload current terms</button></p>}
+                <fieldset disabled={staleOffers.includes(offer.id)} className="space-y-2">
                 {canRespond && countering !== offer.id && <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={!!busy || !terms.startsAt} onClick={() => void respond(offer, 'accept')}
-                    className={actionClass + ' bg-sky-700 text-white'}>Accept and reserve</button>
-                  <button type="button" disabled={!!busy} onClick={() => void respond(offer, 'decline')}
-                    className={actionClass}>Decline</button>
+                  <button type="button" disabled={!!busy || !terms.startsAt || accepting === offer.id + ':' + offer.version}
+                    onClick={() => { setDeclining(''); setError(''); setAccepting(offer.id + ':' + offer.version) }}
+                    className={actionClass + ' bg-sky-700 text-white'}>Review and reserve</button>
+                  <button type="button" disabled={!!busy} onClick={() => {
+                    setAccepting(''); setDeclining(offer.id)
+                  }} className={actionClass}>Decline</button>
                   <button type="button" className={actionClass} disabled={!!busy}
-                    onClick={() => setCountering(offer.id)}>Suggest changes</button>
+                    onClick={() => { setDeclining(''); setAccepting(''); setCountering(offer.id) }}>Suggest changes</button>
                 </div>}
+                {canRespond && declining === offer.id && <div className="space-y-2 rounded-lg border border-red-200 p-3">
+                  <p className="text-sm">Decline this offer? This closes the negotiation without reserving any space.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={!!busy} className={actionClass + ' text-red-700'}
+                      onClick={() => { setDeclining(''); void respond(offer, 'decline') }}>Confirm decline</button>
+                    <button type="button" disabled={!!busy} className={actionClass}
+                      onClick={() => setDeclining('')}>Keep reviewing</button>
+                  </div>
+                </div>}
+                {canRespond && !terms.startsAt && <p className="text-sm text-slate-600">Suggest a specific start time before reserving this offer.</p>}
+                {canRespond && accepting === offer.id + ':' + offer.version && <OfferAcceptance
+                  key={accepting} offer={offer} busy={!!busy} close={() => setAccepting('')}
+                  confirm={() => void respond(offer, 'accept')} />}
                 {canRespond && countering === offer.id && <CounterOfferForm key={offer.id + ':' + offer.version} offer={offer}
+                  onExpired={showSignIn} onConflict={() => {
+                    setStaleOffers(previous => [...new Set([...previous, offer.id])])
+                    setCountering('')
+                    setError('This offer changed or the placement is unavailable. Reload the current terms.')
+                  }}
                   close={() => setCountering('')} onBusy={pending => setBusy(pending ? offer.id : '')}
                   onSaved={saved => {
                     saveOffer(saved)
@@ -202,14 +280,12 @@ export function OffersPage() {
                     : <button type="button" disabled={!!busy} className={actionClass}
                       onClick={() => setWithdrawing(offer.id)}>Withdraw offer</button>)}
                 </div>}
+                </fieldset>
                 <OfferHistory key={offer.id + ':' + offer.revision} offerId={offer.id} />
                 <OfferActivity key={offer.id + ':' + offer.version} offerId={offer.id} />
               </div>
               <div className="space-y-3">
-                <a href={preview} target="_blank" rel="noreferrer" className="block rounded-lg bg-slate-100 p-2 text-sm text-sky-800">
-                  <img key={preview} src={preview} alt="Proposed creative" loading="lazy" className="mb-2 max-h-48 w-full object-contain" />
-                  Open creative
-                </a>
+                <CreativePreview src={preview} />
                 <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" role="img" aria-label="Proposed ad area"
                   className="aspect-video w-full rounded-lg bg-slate-100">
                   <rect {...terms.rectangle} fill="#7dd3fc" stroke="#0369a1" strokeWidth="45" />

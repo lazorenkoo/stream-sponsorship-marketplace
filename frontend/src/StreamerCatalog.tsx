@@ -52,8 +52,28 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
   const [after, setAfter] = useState<string | null>(null)
   const [next, setNext] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
-  const [platform, setPlatform] = useState('')
+  const [platform, setPlatform] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('platform') ?? ''
+    return Object.hasOwn(platforms, value) ? value : ''
+  })
+
+  useEffect(() => {
+    function restoreFilter() {
+      const value = new URLSearchParams(window.location.search).get('platform') ?? ''
+      setPlatform(Object.hasOwn(platforms, value) ? value : '')
+      setAfter(null)
+      setNext(null)
+      setChannels([])
+      setAudience({})
+      setError('')
+      setLoading(true)
+      setRevision(value => value + 1)
+    }
+    window.addEventListener('popstate', restoreFilter)
+    return () => window.removeEventListener('popstate', restoreFilter)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -75,20 +95,24 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
           setNext(page.nextCursor ? new URLSearchParams({ after: page.nextCursor }).toString() : null)
         }
       })
-      .catch(() => { if (!controller.signal.aborted) setError('Could not load the catalog. Refresh to try again.') })
+      .catch(() => { if (!controller.signal.aborted) setError('Could not load the catalog.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [after, campaigns, platform])
+  }, [after, campaigns, platform, revision])
 
   return (
     <main className={'mx-auto space-y-5 px-4 py-10 sm:px-8 ' + (campaigns ? 'max-w-7xl' : 'max-w-5xl')}>
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-sky-100 pb-4">
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">{campaigns ? 'Ad Campaigns' : 'Streamers'}</h1>
-        {!campaigns && <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+        {<label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Platform
           <select value={platform} className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-sky-700"
             onChange={event => {
               setPlatform(event.target.value)
+              const url = new URL(window.location.href)
+              if (event.target.value) url.searchParams.set('platform', event.target.value)
+              else url.searchParams.delete('platform')
+              window.history.pushState(window.history.state, '', url)
               setAfter(null)
               setNext(null)
               setChannels([])
@@ -101,16 +125,17 @@ export function StreamerCatalog({ campaigns = false }: { campaigns?: boolean }) 
         </label>}
       </div>
       {loading && <p role="status">Loading catalog…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error} <button type="button" className="font-medium text-sky-800 underline"
+        onClick={() => { setError(''); setLoading(true); setRevision(value => value + 1) }}>Retry catalog</button></p>}
       {!loading && !error && !channels.length && <p>{campaigns ? 'No published campaigns yet.' : (platform ? 'No listed streamers on ' + platforms[platform] + '.' : 'No listed streamers yet.')}</p>}
       <div className={campaigns ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3' : 'grid max-w-md justify-items-start gap-3'}>
         {channels.map(channel => 'id' in channel ? <article key={channel.id} className="min-w-0 rounded-2xl border border-sky-100 bg-white p-4">
           <h2 className="break-words font-semibold">{channel.title}</h2>
           <p className="mt-1 text-sm text-slate-600">{channel.platforms.map(platform => platforms[platform] ?? platform).join(' · ')}</p>
           <p className="mt-2 whitespace-pre-line break-words text-sm text-slate-700">{channel.description}</p>
-          <a href={'/campaigns/' + channel.id} className="mt-3 inline-block text-sm font-medium text-sky-800 hover:underline">View campaign</a>
+          <a href={'/campaigns/' + channel.id + (platform ? '?' + new URLSearchParams({ platform }) : '')} className="mt-3 inline-block text-sm font-medium text-sky-800 hover:underline">View campaign</a>
         </article> : <article key={channel.channelId} className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white hover:border-sky-300">
-          <a href={'/streamers/' + channel.channelId}
+          <a href={'/streamers/' + channel.channelId + (platform ? '?' + new URLSearchParams({ platform }) : '')}
             className="grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl p-3 focus-visible:outline-2 focus-visible:outline-sky-700 sm:grid-cols-[auto_minmax(0,max-content)_7.5rem] sm:gap-2">
             <div className="w-14 shrink-0"><StreamerPhoto channel={channel} /></div>
             <div className="min-w-0 flex-1">

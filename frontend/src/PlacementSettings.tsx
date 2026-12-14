@@ -1,3 +1,4 @@
+import { PlacementCategories } from './PlacementCategories'
 import { useEffect, useState, type FormEvent } from 'react'
 import { postJson } from './offerApi'
 import { StreamAreaPicker, type Rectangle } from './StreamAreaPicker'
@@ -54,7 +55,7 @@ export function PlacementSettings({ channels }: { channels: Channel[] }) {
         setPlacements(previous => [placement, ...previous.filter(item => item.id !== placement.id)])
         setCreating(false)
       }} />}
-      {status === 'loading' && <p role="status" className="text-sm">Loading placementsâ€¦</p>}
+      {status === 'loading' && <p role="status" className="text-sm">Loading placements…</p>}
       {status === 'error' && <p role="alert" className="text-sm">Could not load placements. <button type="button" className="underline"
         onClick={() => { setStatus('loading'); setRetry(value => value + 1) }}>Retry</button></p>}
       {status === 'ready' && channels.length > 0 && !placements.length && <p className="text-sm">No ad placements yet.</p>}
@@ -134,7 +135,7 @@ function PlacementForm({ channels, placement, onSaved }: {
             <StreamAreaPicker area={zone} onChange={setZone} disabled={busy} />
           </>}
         </div>
-        <div><button className={button}>{busy ? 'Savingâ€¦' : 'Save placement'}</button></div>
+        <div><button className={button}>{busy ? 'Saving…' : 'Save placement'}</button></div>
       </fieldset>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     </form>
@@ -146,6 +147,7 @@ function PlacementCard({ placement, channels, onSaved }: {
 }) {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [showCategories, setShowCategories] = useState(false)
   const [windows, setWindows] = useState<Window[] | null>(null)
   const [cursor, setCursor] = useState<string | null>(null)
   const [next, setNext] = useState<string | null>(null)
@@ -229,34 +231,43 @@ function PlacementCard({ placement, channels, onSaved }: {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="break-words font-medium">{placement.title}</h3>
-          <p className="text-sm text-slate-600">{channel?.displayName} Â· {placement.active ? 'Published' : 'Unpublished'} Â· {placement.durationSeconds} s · {price} · {placement.zone ? 'Drawn zone' : 'Any free area'}</p>
+          <p className="text-sm text-slate-600">{channel?.displayName} · {placement.active ? 'Published' : 'Unpublished'} · {placement.durationSeconds} s · {price} · {placement.zone ? 'Drawn zone' : 'Any free area'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={secondary} onClick={() => { if (open) refreshWindows(); setOpen(!open) }} aria-expanded={open}>Availability</button>
-          {!placement.active && <button type="button" className={secondary} disabled={busy} onClick={() => setEditing(value => !value)}>
+          <button type="button" className={secondary} onClick={() => { if (open) refreshWindows(); setOpen(!open) }} disabled={busy} aria-expanded={open}>Availability</button>
+          <button type="button" className={secondary} disabled={busy || editing}
+            aria-expanded={showCategories} onClick={() => setShowCategories(value => !value)}>
+            {showCategories ? 'Close categories' : 'Categories'}
+          </button>
+          {!placement.active && <button type="button" className={secondary} disabled={busy || showCategories} onClick={() => setEditing(value => !value)}>
             {editing ? 'Close editor' : 'Edit'}
           </button>}
-          <button type="button" className={placement.active ? secondary : button} disabled={busy || editing || (!placement.active && channel?.authorizationRequired)}
+          <button type="button" className={placement.active ? secondary : button} disabled={busy || editing || showCategories || (!placement.active && channel?.authorizationRequired)}
             onClick={() => void toggle()}>{placement.active ? 'Unpublish' : 'Publish'}</button>
         </div>
       </div>
+      {showCategories && <PlacementCategories key={placement.version} id={placement.id} version={placement.version}
+        active={placement.active} onBusy={setBusy} onSaved={() => {
+          onSaved({ ...placement, version: placement.version + 1 })
+          setShowCategories(false)
+        }} />}
       {editing && <PlacementForm placement={placement} channels={channels} onSaved={saved => { onSaved(saved); setEditing(false) }} />}
       {open && <div className="space-y-3 border-t border-slate-200 pt-3 text-sm">
         {windowError
           ? <p role="alert">Could not load availability. <button type="button" className="underline" onClick={refreshWindows}>Retry</button></p>
-          : windows === null ? <p role="status">Loading availabilityâ€¦</p>
+          : windows === null ? <p role="status">Loading availability…</p>
           : windows.length === 0 ? <p>No availability windows yet.</p>
           : <ul className="space-y-2">{windows.map(window => <li key={window.id} className="flex flex-wrap items-center justify-between gap-2">
-            <span>{dateTime.format(new Date(window.startsAt))} â€“ {dateTime.format(new Date(window.endsAt))}</span>
-            {!placement.active && <button type="button" className="text-red-700 underline" disabled={busy || editing}
+            <span>{dateTime.format(new Date(window.startsAt))} – {dateTime.format(new Date(window.endsAt))}</span>
+            {!placement.active && <button type="button" className="text-red-700 underline" disabled={busy || editing || showCategories}
               onClick={() => void changeAvailability(null, window.id)}>Remove</button>}
           </li>)}</ul>}
         {next && !windowError && <button type="button" className={secondary} onClick={() => { setCursor(next); setNext(null) }}>Show more windows</button>}
         {placement.active ? <p className="text-slate-600">Unpublish to edit availability.</p>
           : <form className="flex flex-wrap items-end gap-3" onSubmit={event => void changeAvailability(event)}>
-            <label>Start (local time)<input type="datetime-local" className={field} name="start" required disabled={busy || editing} /></label>
-            <label>End (local time)<input type="datetime-local" className={field} name="end" required disabled={busy || editing} /></label>
-            <button className={button} disabled={busy || editing}>Add window</button>
+            <label>Start (local time)<input type="datetime-local" className={field} name="start" required disabled={busy || editing || showCategories} /></label>
+            <label>End (local time)<input type="datetime-local" className={field} name="end" required disabled={busy || editing || showCategories} /></label>
+            <button className={button} disabled={busy || editing || showCategories}>Add window</button>
           </form>}
       </div>}
       {error && <p className="text-sm text-red-700" role="alert">{error}</p>}

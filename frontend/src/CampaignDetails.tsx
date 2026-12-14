@@ -1,6 +1,8 @@
+import { authLink } from './authNavigation'
 import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
 import { platforms, type PublishedCampaign } from './StreamerCatalog'
+import { ParticipationHistory } from './ParticipationHistory'
 
 type Channel = { id: string; displayName: string; platform: string; authorizationRequired: boolean }
 export type Participation = {
@@ -9,12 +11,16 @@ export type Participation = {
   direction: 'APPLICATION' | 'INVITATION'
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
   version: number
+  initiatedBy: string
 }
 export const statusLabels = { PENDING: 'Pending', ACCEPTED: 'Accepted', REJECTED: 'Declined', WITHDRAWN: 'Withdrawn' }
 const primary = 'rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50'
 const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-sky-50 disabled:opacity-50'
 
 export function CampaignDetails({ id }: { id: string }) {
+  const returnPlatform = new URLSearchParams(window.location.search).get('platform') ?? ''
+  const catalogHref = Object.hasOwn(platforms, returnPlatform)
+    ? '/campaigns?' + new URLSearchParams({ platform: returnPlatform }) : '/campaigns'
   const [campaign, setCampaign] = useState<PublishedCampaign | null>(null)
   const [status, setStatus] = useState('loading')
   const [retry, setRetry] = useState(0)
@@ -36,7 +42,7 @@ export function CampaignDetails({ id }: { id: string }) {
   }, [id, retry])
 
   return <main className="mx-auto max-w-3xl space-y-4 px-4 py-8 text-slate-900">
-    <a href="/campaigns" className="text-sm font-medium text-sky-800 hover:underline">← All ad campaigns</a>
+    <a href={catalogHref} className="text-sm font-medium text-sky-800 hover:underline">← All ad campaigns</a>
     {status === 'loading' && <p role="status">Loading campaign…</p>}
     {status === 'unavailable' && <p>This campaign is no longer published.</p>}
     {status === 'error' && <p role="alert">Could not load the campaign. <button type="button" className="underline"
@@ -106,8 +112,12 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
         : await postJson<Participation>('/api/campaigns/' + campaign.id + '/applications', { channelId })
       setRequests(previous => [...previous.filter(request => request.id !== saved.id), saved])
       setMessage(!request ? 'Application sent to the advertiser.'
-        : action === 'WITHDRAW' ? 'Application withdrawn.' : action === 'ACCEPT' ? 'Invitation accepted.' : 'Invitation declined.')
+        : action === 'WITHDRAW' ? 'Application withdrawn.' : action === 'ACCEPT'
+          ? 'Invitation accepted. Ad area, price and time must still be agreed in an advertising offer before space is reserved.' : 'Invitation declined.')
     } catch (failure) {
+      if (failure instanceof Error && failure.message === '401') {
+        setChannels([]); setRequests([]); setMessage(''); setStatus('guest'); return
+      }
       const conflict = failure instanceof Error && (failure.message === '409' || failure.message === '404')
       setError(conflict
         ? 'The campaign, channel or request has changed. Refresh the application status before trying again.'
@@ -123,7 +133,7 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
   }
 
   if (status === 'hidden') return null
-  if (status === 'guest') return <p><a className="font-medium text-sky-800 underline" href="/login">Log in as a streamer</a> to apply.</p>
+  if (status === 'guest') return <p><a className="font-medium text-sky-800 underline" href={authLink('/login')}>Log in as a streamer</a> to apply.</p>
   const matching = channels.filter(channel => campaign.platforms.includes(channel.platform))
   return <section className="space-y-3 rounded-xl border border-sky-100 bg-white p-5">
     <h2 className="font-semibold">Apply with your channel</h2>
@@ -140,6 +150,9 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
           <div className="min-w-0">
             <p className="break-words text-sm font-medium">{channel.displayName} · {platforms[channel.platform] ?? channel.platform}</p>
             {request && <p className="text-sm text-slate-600">{request.direction === 'APPLICATION' ? 'Application' : 'Invitation'} · {statusLabels[request.status]}</p>}
+            {request?.status === 'ACCEPTED' && <p className="text-sm text-slate-600">Participation agreed — no advertising space reserved yet.</p>}
+            {request && <ParticipationHistory key={request.id + ':' + request.version} id={request.id}
+              direction={request.direction} initiatedBy={request.initiatedBy} />}
             {channel.authorizationRequired && <a className="text-sm text-sky-800 underline" href="/profile">Reconnect channel</a>}
           </div>
           {!request && !channel.authorizationRequired && <button type="button" className={primary} disabled={!!busy}

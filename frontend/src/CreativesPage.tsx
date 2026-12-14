@@ -1,3 +1,4 @@
+import { authLink } from './authNavigation'
 import { useEffect, useState, type FormEvent } from 'react'
 
 type Creative = { id: string; title: string; format: string; widthPx: number; heightPx: number }
@@ -8,17 +9,26 @@ const button = 'rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white
 
 function CreativeCard({ creative }: { creative: Creative }) {
   const [unavailable, setUnavailable] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const content = '/api/creatives/' + creative.id + '/content'
 
   return (
     <li className="min-w-0 overflow-hidden rounded-xl border border-sky-100 bg-white">
       <div className="grid aspect-video place-items-center bg-slate-100">
-        {unavailable ? <p className="text-sm text-slate-600">Preview unavailable</p>
-          : <img src={'/api/creatives/' + creative.id + '/content'} alt={creative.title}
+        {unavailable ? <div className="space-y-2 p-3 text-center text-sm text-slate-600">
+          <p>Preview unavailable</p>
+          <button type="button" className="font-medium text-sky-800 underline" onClick={() => {
+            setUnavailable(false)
+            setRetry(value => value + 1)
+          }}>Retry preview</button>
+        </div>
+          : <img key={retry} src={content} alt={creative.title}
               className="h-full w-full object-contain" loading="lazy" onError={() => setUnavailable(true)} />}
       </div>
       <div className="space-y-1 p-4">
         <h2 className="break-words font-semibold">{creative.title}</h2>
         <p className="text-sm text-slate-600">{creative.format} · {creative.widthPx} × {creative.heightPx} px</p>
+        <a href={content} target="_blank" rel="noreferrer" className="inline-block text-sm font-medium text-sky-800 underline">Open full creative</a>
       </div>
     </li>
   )
@@ -27,6 +37,7 @@ function CreativeCard({ creative }: { creative: Creative }) {
 export function CreativesPage() {
   const [creatives, setCreatives] = useState<Creative[]>([])
   const [access, setAccess] = useState('loading')
+  const [accountRevision, setAccountRevision] = useState(0)
   const [cursor, setCursor] = useState<string | null>(null)
   const [next, setNext] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
@@ -35,6 +46,18 @@ export function CreativesPage() {
   const [listError, setListError] = useState('')
   const [uploadError, setUploadError] = useState('')
   const [message, setMessage] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+
+  function showSignIn() {
+    setCreatives([])
+    setCursor(null)
+    setNext(null)
+    setListError('')
+    setUploadError('')
+    setMessage('')
+    setSelectedFile(null)
+    setAccess('guest')
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,7 +71,7 @@ export function CreativesPage() {
       })
       .catch(() => { if (!controller.signal.aborted) setAccess('error') })
     return () => controller.abort()
-  }, [])
+  }, [accountRevision])
 
   useEffect(() => {
     if (access !== 'allowed') return
@@ -57,6 +80,8 @@ export function CreativesPage() {
     if (cursor) query.set('after', cursor)
     fetch('/api/creatives?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
+        if (controller.signal.aborted) return
+        if (response.status === 401) { showSignIn(); return }
         if (!response.ok) throw new Error()
         const page: Creative[] = await response.json()
         if (controller.signal.aborted) return
@@ -101,10 +126,12 @@ export function CreativesPage() {
       const response = await fetch('/api/creatives', { method: 'POST', headers: { [headerName]: token }, body })
       if (!response.ok) throw new Error(String(response.status))
       form.reset()
+      setSelectedFile(null)
       setMessage('Creative uploaded. You can now attach it to an offer.')
       refresh()
     } catch (failure) {
       const status = failure instanceof Error ? failure.message : ''
+      if (status === '401') { showSignIn(); return }
       if (status === '503') setUploadError('Image storage is temporarily unavailable.')
       else if (status === '400') setUploadError('Check the title and choose a valid PNG, JPEG, WebP or GIF image.')
       else if (status === '413') setUploadError('Choose an image no larger than 10 MB.')
@@ -116,18 +143,29 @@ export function CreativesPage() {
     <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 text-slate-900">
       <h1 className="text-2xl font-semibold">Creatives</h1>
       {access === 'loading' && <p role="status">Checking your account…</p>}
-      {access === 'guest' && <p><a href="/login" className="text-sky-800 underline">Log in</a> to manage creatives.</p>}
+      {access === 'guest' && <p><a href={authLink('/login')} className="text-sky-800 underline">Log in</a> to manage creatives.</p>}
       {access === 'forbidden' && <p>Creatives are available to advertisers.</p>}
-      {access === 'error' && <p role="alert">Could not check your account. Refresh to try again.</p>}
+      {access === 'error' && <p role="alert">Could not check your account. <button type="button" className="font-medium text-sky-800 underline"
+        onClick={() => { setAccess('loading'); setAccountRevision(value => value + 1) }}>Retry account check</button></p>}
       {access === 'allowed' && <>
         <form onSubmit={upload} className="max-w-xl space-y-3 rounded-xl border border-sky-100 bg-white p-4">
           <label className="block text-sm font-medium">Title<input className={input} name="title" required maxLength={120} disabled={uploading} /></label>
           <label className="block text-sm font-medium">Image<input className={input} name="file" type="file" required
-            accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading} /></label>
+            accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading}
+            onChange={event => {
+              const file = event.target.files?.[0] ?? null
+              setSelectedFile(file)
+              setMessage('')
+              setUploadError(file && file.size > 10 * 1024 * 1024 ? 'Choose an image no larger than 10 MB.' : '')
+            }} /></label>
+          {selectedFile && <p role="status" className="break-words text-sm text-slate-600">
+            {selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+          </p>}
           <p className="text-xs text-slate-600">PNG, JPEG, WebP or GIF · Up to 10 MB. GIFs can be animated.</p>
           {uploadError && <p role="alert" className="text-sm text-red-700">{uploadError}</p>}
           {message && <p role="status" className="text-sm text-sky-800">{message}</p>}
-          <button className={button} disabled={uploading}>{uploading ? 'Uploading…' : 'Upload creative'}</button>
+          <button className={button} disabled={uploading || !selectedFile || selectedFile.size > 10 * 1024 * 1024}>
+            {uploading ? 'Uploading…' : 'Upload creative'}</button>
         </form>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Your creatives</h2>
