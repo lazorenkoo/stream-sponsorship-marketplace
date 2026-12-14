@@ -23,12 +23,14 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
   const [loadError, setLoadError] = useState(false)
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState('')
+  const [filter, setFilter] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
     const options = { signal: controller.signal, cache: 'no-store' as const }
     async function load() {
       const query = new URLSearchParams({ campaignId, direction, limit: '10' })
+      if (filter) query.set('status', filter)
       if (after) query.set('after', after)
       const response = await fetch('/api/participations?' + query, options)
       if (!response.ok) throw new Error()
@@ -52,7 +54,7 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
     load().catch(() => { if (!controller.signal.aborted) setLoadError(true) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [campaignId, direction, after, reload])
+  }, [campaignId, direction, after, reload, filter])
 
   async function decide(entry: Entry, action: 'ACCEPT' | 'REJECT' | 'WITHDRAW') {
     if (busy || loading) return
@@ -61,7 +63,8 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
     try {
       const saved = await postJson<Request>('/api/participations/' + entry.id + '/decision',
         { action, expectedVersion: entry.version })
-      setEntries(previous => previous.map(item => item.id === saved.id ? { ...item, ...saved } : item))
+      setEntries(previous => previous.map(item => item.id === saved.id ? { ...item, ...saved } : item)
+        .filter(item => !filter || item.status === filter))
     } catch (failure) {
       setActionError(failure instanceof Error && failure.message === '409'
         ? 'The request changed or is no longer eligible. Refresh to see its current status.'
@@ -74,10 +77,20 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
       <h3 className="font-semibold">{heading}</h3>
       <button type="button" className={button} disabled={!!busy} onClick={onClose}>Close</button>
     </div>
+    <label className="flex items-center gap-2 text-sm font-medium">Request status
+      <select value={filter} disabled={!!busy} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+        onChange={event => {
+          setFilter(event.target.value); setEntries([]); setAfter(''); setNext('');
+          setLoading(true); setLoadError(false); setActionError('')
+        }}>
+        <option value="">All statuses</option>
+        {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </label>
     {loading && <p role="status">Loading {requestLabel}s…</p>}
     {loadError && <p role="alert">Could not load {requestLabel}s. <button type="button" className="underline"
       onClick={() => { setLoadError(false); setLoading(true); setReload(value => value + 1) }}>Try again</button></p>}
-    {!loading && !loadError && !entries.length && <p>No {requestLabel}s yet.</p>}
+    {!loading && !loadError && !entries.length && <p>{filter ? 'No ' + requestLabel + 's match this status.' : 'No ' + requestLabel + 's yet.'}</p>}
     <ul className="divide-y divide-slate-200">
       {entries.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
         <div className="min-w-0">
