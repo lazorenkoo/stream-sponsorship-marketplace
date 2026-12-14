@@ -29,3 +29,25 @@ it('filters campaign requests on the server and resets a previous pagination cur
   expect(query.has('after')).toBe(false)
   expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
 })
+
+it('confirms acceptance without claiming a reservation and removes it from the pending filter', async () => {
+  const request = { id: 'request', channelId: 'channel', initiatedBy: 'streamer', status: 'PENDING', version: 2,
+    createdAt: '2026-12-01T10:00:00Z' }
+  const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/auth/csrf') return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' })
+    if (init?.method === 'POST') return jsonResponse({ ...request, status: 'ACCEPTED', version: 3 })
+    if (path.startsWith('/api/catalog/streamers/')) return jsonResponse({ displayName: 'Demo channel' })
+    return jsonResponse([request])
+  })
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(<CampaignInbox campaignId="campaign" published direction="APPLICATION" onClose={vi.fn()} />)
+  await screen.findByRole('button', { name: 'Accept' })
+  await user.selectOptions(screen.getByLabelText('Request status'), 'PENDING')
+  await user.click(await screen.findByRole('button', { name: 'Accept' }))
+  await screen.findByText('Application accepted. Agree the ad area, price and time in an offer before any space is reserved.')
+  expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()
+  expect(screen.getByText('No applications match this status.')).toBeTruthy()
+  const write = fetch.mock.calls.find(([, init]) => init?.method === 'POST')!
+  expect(JSON.parse(write[1]!.body as string)).toEqual({ action: 'ACCEPT', expectedVersion: 2 })
+})

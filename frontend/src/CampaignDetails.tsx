@@ -110,7 +110,8 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
         : await postJson<Participation>('/api/campaigns/' + campaign.id + '/applications', { channelId })
       setRequests(previous => [...previous.filter(request => request.id !== saved.id), saved])
       setMessage(!request ? 'Application sent to the advertiser.'
-        : action === 'WITHDRAW' ? 'Application withdrawn.' : action === 'ACCEPT' ? 'Invitation accepted.' : 'Invitation declined.')
+        : action === 'WITHDRAW' ? 'Application withdrawn.' : action === 'ACCEPT'
+          ? 'Invitation accepted. Ad area, price and time must still be agreed in an advertising offer before space is reserved.' : 'Invitation declined.')
     } catch (failure) {
       const conflict = failure instanceof Error && (failure.message === '409' || failure.message === '404')
       setError(conflict
@@ -144,6 +145,7 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
           <div className="min-w-0">
             <p className="break-words text-sm font-medium">{channel.displayName} · {platforms[channel.platform] ?? channel.platform}</p>
             {request && <p className="text-sm text-slate-600">{request.direction === 'APPLICATION' ? 'Application' : 'Invitation'} · {statusLabels[request.status]}</p>}
+            {request?.status === 'ACCEPTED' && <p className="text-sm text-slate-600">Participation agreed — no advertising space reserved yet.</p>}
             {channel.authorizationRequired && <a className="text-sm text-sky-800 underline" href="/profile">Reconnect channel</a>}
           </div>
           {!request && !channel.authorizationRequired && <button type="button" className={primary} disabled={!!busy}

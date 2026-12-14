@@ -23,6 +23,7 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [message, setMessage] = useState('')
   const [busy, setBusy] = useState('')
   const [filter, setFilter] = useState('')
 
@@ -61,11 +62,15 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
     if (busy || loading) return
     setBusy(entry.id)
     setActionError('')
+    setMessage('')
     try {
       const saved = await postJson<Request>('/api/participations/' + entry.id + '/decision',
         { action, expectedVersion: entry.version })
       setEntries(previous => previous.map(item => item.id === saved.id ? { ...item, ...saved } : item)
         .filter(item => !filter || item.status === filter))
+      setMessage(action === 'ACCEPT'
+        ? 'Application accepted. Agree the ad area, price and time in an offer before any space is reserved.'
+        : action === 'REJECT' ? 'Application declined.' : 'Invitation withdrawn.')
     } catch (failure) {
       setActionError(failure instanceof Error && failure.message === '409'
         ? 'The request changed or is no longer eligible. Refresh to see its current status.'
@@ -82,12 +87,13 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
       <select value={filter} disabled={!!busy} className="rounded-lg border border-slate-300 bg-white px-3 py-2"
         onChange={event => {
           setFilter(event.target.value); setEntries([]); setAfter(''); setNext('');
-          setLoading(true); setLoadError(false); setActionError('')
+          setLoading(true); setLoadError(false); setActionError(''); setMessage('')
         }}>
         <option value="">All statuses</option>
         {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
+    {message && <p role="status" className="text-sm text-sky-900">{message}</p>}
     {loading && <p role="status">Loading {requestLabel}s…</p>}
     {loadError && <p role="alert">Could not load {requestLabel}s. <button type="button" className="underline"
       onClick={() => { setLoadError(false); setLoading(true); setReload(value => value + 1) }}>Try again</button></p>}
@@ -99,6 +105,7 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
             ? <a className="break-words font-medium text-sky-800 underline" href={'/streamers/' + entry.channelId}>{entry.channelName}</a>
             : <p className="break-words text-sm">Channel {entry.channelId}</p>}
           <p className="text-sm text-slate-600">{labels[entry.status]} · {new Date(entry.createdAt).toLocaleDateString('en')}</p>
+          {entry.status === 'ACCEPTED' && <p className="mt-1 text-sm text-slate-600">Participation agreed. An accepted advertising offer is still needed to reserve space.</p>}
           <ParticipationHistory key={entry.id + ':' + entry.version} id={entry.id} direction={direction} initiatedBy={entry.initiatedBy} />
         </div>
         {published && entry.status === 'ACCEPTED' && entry.channelName && <a className={button + ' bg-sky-700 text-white'}
