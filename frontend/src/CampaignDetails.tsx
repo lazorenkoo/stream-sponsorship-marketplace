@@ -2,6 +2,7 @@ import { authLink } from './authNavigation'
 import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
 import { platforms, type PublishedCampaign } from './StreamerCatalog'
+import { ParticipationHistory } from './ParticipationHistory'
 
 type Channel = { id: string; displayName: string; platform: string; authorizationRequired: boolean }
 export type Participation = {
@@ -10,6 +11,7 @@ export type Participation = {
   direction: 'APPLICATION' | 'INVITATION'
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
   version: number
+  initiatedBy: string
 }
 export const statusLabels = { PENDING: 'Pending', ACCEPTED: 'Accepted', REJECTED: 'Declined', WITHDRAWN: 'Withdrawn' }
 const primary = 'rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50'
@@ -113,6 +115,9 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
         : action === 'WITHDRAW' ? 'Application withdrawn.' : action === 'ACCEPT'
           ? 'Invitation accepted. Ad area, price and time must still be agreed in an advertising offer before space is reserved.' : 'Invitation declined.')
     } catch (failure) {
+      if (failure instanceof Error && failure.message === '401') {
+        setChannels([]); setRequests([]); setMessage(''); setStatus('guest'); return
+      }
       const conflict = failure instanceof Error && (failure.message === '409' || failure.message === '404')
       setError(conflict
         ? 'The campaign, channel or request has changed. Refresh the application status before trying again.'
@@ -146,6 +151,8 @@ function CampaignApplications({ campaign }: { campaign: PublishedCampaign }) {
             <p className="break-words text-sm font-medium">{channel.displayName} · {platforms[channel.platform] ?? channel.platform}</p>
             {request && <p className="text-sm text-slate-600">{request.direction === 'APPLICATION' ? 'Application' : 'Invitation'} · {statusLabels[request.status]}</p>}
             {request?.status === 'ACCEPTED' && <p className="text-sm text-slate-600">Participation agreed — no advertising space reserved yet.</p>}
+            {request && <ParticipationHistory key={request.id + ':' + request.version} id={request.id}
+              direction={request.direction} initiatedBy={request.initiatedBy} />}
             {channel.authorizationRequired && <a className="text-sm text-sky-800 underline" href="/profile">Reconnect channel</a>}
           </div>
           {!request && !channel.authorizationRequired && <button type="button" className={primary} disabled={!!busy}
