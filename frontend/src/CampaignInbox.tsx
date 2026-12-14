@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { postJson } from './offerApi'
 import { ParticipationHistory } from './ParticipationHistory'
+import { authLink } from './authNavigation'
 
 type Request = {
   id: string; channelId: string; version: number; createdAt: string; initiatedBy: string
@@ -26,6 +27,11 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState('')
   const [filter, setFilter] = useState('')
+  const [expired, setExpired] = useState(false)
+
+  function showSignIn() {
+    setExpired(true); setEntries([]); setNext(''); setActionError(''); setMessage(''); setLoadError(false)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -35,6 +41,7 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
       if (filter) query.set('status', filter)
       if (after) query.set('after', after)
       const response = await fetch('/api/participations?' + query, options)
+      if (response.status === 401) { showSignIn(); return }
       if (!response.ok) throw new Error()
       const page: Request[] = await response.json()
       const named = await Promise.all(page.map(async (application): Promise<Entry> => {
@@ -72,12 +79,18 @@ export function CampaignInbox({ campaignId, published, direction, onClose }: {
         ? 'Application accepted. Agree the ad area, price and time in an offer before any space is reserved.'
         : action === 'REJECT' ? 'Application declined.' : 'Invitation withdrawn.')
     } catch (failure) {
+      if (failure instanceof Error && failure.message === '401') { showSignIn(); return }
       setActionError(failure instanceof Error && failure.message === '409'
         ? 'The request changed or is no longer eligible. Refresh to see its current status.'
         : 'Could not update the request. Try again.')
     } finally { setBusy('') }
   }
 
+  if (expired) return <section className="space-y-2 border-t border-slate-200 pt-3">
+    <h3 className="font-semibold">{heading}</h3>
+    <p><a href={authLink('/login')} className="text-sky-800 underline">Log in</a> to view campaign requests.</p>
+    <button type="button" className={button} onClick={onClose}>Close</button>
+  </section>
   return <section className="space-y-3 border-t border-slate-200 pt-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{heading}</h3>
