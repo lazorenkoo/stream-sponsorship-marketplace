@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { authLink } from './authNavigation'
 
 type Entry = { version: number; status: string; actorId: string; occurredAt: string }
 const labels: Record<string, string> = { PENDING: 'Sent', ACCEPTED: 'Accepted', REJECTED: 'Declined', WITHDRAWN: 'Withdrawn' }
@@ -25,6 +26,8 @@ function Events({ id, direction, initiatedBy }: { id: string; direction: string;
     if (before !== null) query.set('beforeVersion', String(before))
     fetch('/api/participations/' + id + '/events?' + query, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
+        if (controller.signal.aborted) return
+        if (response.status === 401) { setEvents([]); setNext(null); setStatus('guest'); return }
         if (!response.ok) throw new Error()
         const page: Entry[] = await response.json()
         if (controller.signal.aborted) return
@@ -34,6 +37,8 @@ function Events({ id, direction, initiatedBy }: { id: string; direction: string;
       }).catch(() => { if (!controller.signal.aborted) setStatus('error') })
     return () => controller.abort()
   }, [id, before, retry])
+  if (status === 'guest') return <p className="mt-2"><a href={authLink('/login')}
+    className="text-sky-800 underline">Log in</a> to view request history.</p>
   return <div className="mt-2 space-y-2">
     <ol className="divide-y divide-slate-200 rounded-lg bg-slate-50">
       {events.map(event => <li key={event.version} className="p-2">

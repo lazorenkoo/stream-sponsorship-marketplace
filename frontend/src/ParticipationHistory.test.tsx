@@ -21,6 +21,22 @@ it.each(['APPLICATION', 'INVITATION'] as const)('loads private %s history on dem
   expect(fetch.mock.calls[0][0]).toBe('/api/participations/request/events?limit=11')
 })
 
+it('clears loaded private history when an earlier page requires a new session', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('beforeVersion=1') ? jsonResponse({}, 401)
+    : jsonResponse(Array.from({ length: 11 }, (_, i) => ({ version: 10 - i, status: 'ACCEPTED',
+      actorId: 'recipient', occurredAt: '2026-12-01T11:00:00Z' })))))
+  const user = userEvent.setup()
+  render(<ParticipationHistory id="request" initiatedBy="initiator" direction="APPLICATION" />)
+  const details = screen.getByText('Request history').parentElement as HTMLDetailsElement
+  details.open = true
+  fireEvent(details, new Event('toggle'))
+  await user.click(await screen.findByRole('button', { name: 'Earlier request activity' }))
+  await screen.findByRole('link', { name: 'Log in' })
+  expect(screen.queryByText('Accepted · Advertiser')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Earlier request activity' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Retry history' })).toBeNull()
+})
+
 it('retains the first history page while retrying the failed earlier page with the same cursor', async () => {
   let older = 0
   const fetch = vi.fn(async (url: string) => {
